@@ -269,6 +269,8 @@ table.lt{width:auto;min-width:100%;font-size:.95rem}.lt th{position:sticky;top:0
 .li.done{background:var(--kensa-bg);border-color:var(--kensa);color:#14532d}.li.done small{color:#166534}
 .li.late{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}.li.late small{color:var(--bad)}
 .li.nop{opacity:.45;font-weight:700}
+.li .md,.prow .md{display:inline-block;margin-left:.35rem;padding:0 .35rem;border-radius:.3rem;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-size:.75rem;font-weight:800;vertical-align:middle}
+.reg .rk{display:grid;grid-template-rows:1fr 1fr;gap:.5rem}.reg .rk .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}.reg .rk .btn small{font-size:.8rem;font-weight:700;opacity:.9;white-space:nowrap}
 .li{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .li.sp{border-left:6px solid #eab308}.li .pc{display:inline-block;margin-left:.35rem;padding:0 .35rem;border-radius:.3rem;background:var(--kake);color:#fff;font-size:.75rem;font-weight:800;vertical-align:middle}
 .li .hb{display:inline-block;margin-left:.35rem;padding:0 .35rem;border-radius:.3rem;background:#1a73e8;color:#fff;font-size:.7rem;font-weight:800;vertical-align:middle}
@@ -319,7 +321,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
     <button class="ibtn andon" id="btnAndon">呼び出し</button>
     <button class="ibtn" id="btnFull">全画面</button>
     <button class="ibtn" id="btnSet">設定</button>
-    <span class="ver">ver 2026-11-17c</span>
+    <span class="ver">ver 2026-11-28a</span>
   </header>
   <main id="main">
     <section class="pane" id="paneDan1">
@@ -361,7 +363,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
 <script>
 'use strict';
 /* ====== 基本 ====== */
-const VER='2026-11-17c';
+const VER='2026-11-28a';
 const XMLH='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?'+'>';   /* Googleの画面（HtmlService）が「<と?を続けた並び」を特別に扱うため、文字をつなげて書く */
 /* Googleのウェブアプリから開いたとき（Code.gs の画面）は google.script.run でデータ置き場とやりとりする（URLの入力は不要） */
 const onGas=typeof google==='object'&&!!(google.script&&google.script.run);
@@ -782,7 +784,7 @@ function promotePlan(v){
 }
 
 /* ====== 優先順番・突発・登録画面 ======
-   「優先順番」＝リミット表の品番の一覧（リミットの早い順。のこり数量は出さない）→ 品番をタップ → 登録画面（掛け開始・終了の時間ホイールと処理した箱数）。登録するたびに、その箱数が検査用段取りへ送られる。
+   「優先順番」＝リミット表の品番の一覧（リミットの早い順。のこり数量は出さない）→ 品番をタップ → 登録画面（掛け開始・終了の時間ホイールと処理した箱数）。登録するたびに、その箱数が検査用段取りへ送られる（「登録する」＝途中。札を済にするのは「全て完了」）。
    「突発」＝計画にない掛け。客先→品番（または品番・背番を打つ）・箱数・開始・終了を入れて送ると、maker に「突発」が入り、検査用段取り・検査・実績に赤い「突発」の印が出る（リミット表の済には数えない）。
    掛けの開始・終了は kb に [[開始,終了]] で持つ（実績の掛け時間・正味時間の計算に使う）。入力欄から送ったものは 入力開始〜送信 */
 function renderPickInto(el,onPick){   /* 品番マスタから 客先→品番 を選ぶ（突発の画面用） */
@@ -795,11 +797,12 @@ function renderPickInto(el,onPick){   /* 品番マスタから 客先→品番 �
 }
 const isEx=j=>!!j&&j.maker==='突発'&&stg(j)!==9;
 /* 掛けを登録：検査用段取りへ1行送る */
-function kakeRegister({part,n,start,end,ex}){
+function kakeRegister({part,n,start,end,ex,mid}){
   const now=Date.now(),id='H-'+S.name+'-'+now+'-'+Math.random().toString(36).slice(2,5);
-  upsert({id,tab:S.name,hin:String(part).normalize('NFKC').trim(),sei:'',maker:ex?'突発':'',qty:n,n,nq:n,ins:0,t0:start,t1:now,eta:now+S.etaMin*60000,stage:2,st:'wait',tp:now,kb:[[start,end]]});
-  toast(String(part).trim()+' '+n+'箱を'+SN(2)+'へ送りました'+(ex?'（突発）':''));
+  upsert({id,tab:S.name,hin:String(part).normalize('NFKC').trim(),sei:'',maker:ex?'突発':'',qty:n,n,nq:n,ins:0,t0:start,t1:now,eta:now+S.etaMin*60000,stage:2,st:'wait',tp:now,kb:mid?[[start,end],'mid']:[[start,end]]});
+  toast(String(part).trim()+' '+n+'箱を'+SN(2)+'へ送りました'+(ex?'（突発）':mid?'（途中）':''));
 }
+const isMid=j=>Array.isArray(j.kb)&&j.kb[1]==='mid';   /* 掛けの途中の登録（進捗管理の済に数えない。「全て完了」で済） */
 const kakeRange=j=>{const k=j.kb&&j.kb[0];return k&&k.length===2&&k[0]&&k[1]?[k[0],k[1]]:[j.t0,j.t1]};   /* 掛けの開始・終了（入力欄から送ったものは 入力開始〜送信） */
 /* 優先順番：リミット表の品番の一覧（のこり数量は出さない）。済は下に分けて残す */
 function openKakePri(){
@@ -815,7 +818,7 @@ function drawKakePri(){
   const el=$('#pqList');if(!el)return;
   if(!limit){el.innerHTML='<div class="empty">進捗管理（タイムリミット表）がまだ入っていません。<br>設定 → 品番マスタの枠に、掛け置き管理表のExcel<br>（管理シートの「生産リミット時間」に時刻を入れたもの）を入れてください</div>';return}
   const q=nh($('#pqIn').value),L=limitState().filter(x=>!x.nop&&(!q||nh(x.it.part).includes(q))).sort((a,b)=>a.ti-b.ti||a.ai-b.ai||a.i-b.i),todo=L.filter(x=>!x.isDone),dn=L.filter(x=>x.isDone),day0=bizDay0();
-  const row=(x,n)=>`<div class="prow${x.isDone?' dn':''}" data-kk="${esc(x.key)}"><span class="no">${x.isDone?'✓':n}</span><span class="h"><span class="ar">${esc(limit.areas[x.ai].area)}</span>${esc(x.it.part)}${x.it.piece?`<span class="pc">${x.it.piece}</span>`:''}${x.it.hand?'<span class="hb">手入力</span>':''}</span><span class="t">${hm0(limit.times[x.ti])}</span>${x.isDone?'<span class="rem">済</span>':`<span class="rem" data-eta="${day0+limit.times[x.ti]*60000}"></span>`}<span class="go">›</span></div>`;
+  const row=(x,n)=>`<div class="prow${x.isDone?' dn':''}" data-kk="${esc(x.key)}"><span class="no">${x.isDone?'✓':n}</span><span class="h"><span class="ar">${esc(limit.areas[x.ai].area)}</span>${esc(x.it.part)}${x.it.piece?`<span class="pc">${x.it.piece}</span>`:''}${x.it.hand?'<span class="hb">手入力</span>':''}${x.mid?`<span class="md">途中${fn(x.mid)}箱</span>`:''}</span><span class="t">${hm0(limit.times[x.ti])}</span>${x.isDone?'<span class="rem">済</span>':`<span class="rem" data-eta="${day0+limit.times[x.ti]*60000}"></span>`}<span class="go">›</span></div>`;
   el.innerHTML=`<div class="prh"><span>No</span><span>品番・背番</span><span>リミット</span><span>のこり時間</span><span></span></div>${todo.length?todo.map((x,i)=>row(x,i+1)).join(''):'<div class="empty">掛けるものは、ありません</div>'}
     ${dn.length?`<h2 style="margin-top:.8rem">掛け済み（${dn.length}件）</h2>${dn.map(x=>row(x)).join('')}`:''}`;
   tick();
@@ -831,6 +834,7 @@ function drawKake(){
   const box=$('#kakeBox');if(!box||!kd)return;
   const x=kd.key&&limit?limitState().find(y=>y.key===kd.key):null;if(kd.key&&!x){closeModal();return}
   const part=x?x.it.part:kd.part,btn=kd.ex?'送信（突発）':'登録する';
+  const fx=!kd.ex&&x&&!x.isDone?x:null;   /* まだ済でない札があるときだけ「全て完了」を出す。「登録する」は途中の登録（済にしない） */
   const head=kd.ex?`<h3 style="color:var(--bad)">突発の入力</h3><div class="hint">計画にない掛け。客先ボタンから選ぶか、品番・背番を入れてください</div><div id="kpick"></div>
       <div class="hr" style="margin-top:.5rem"><label class="w">品番・背番<input id="kHin" autocomplete="off" autocapitalize="characters" value="${esc(kd.part)}"></label><div class="rc" id="kchips" style="grid-column:1/3">${kd.part?stdChips(kd.part,'k'):''}</div></div>`
     :!x?`<h3>${esc(part)}${stdChips(part,'k')}</h3>`
@@ -840,7 +844,7 @@ function drawKake(){
       <div class="tp"><span>掛け開始</span><div class="wh" data-k="sH"></div><b>:</b><div class="wh" data-k="sM"></div><button class="btn ghost" data-now="s">今</button></div>
       <div class="tp"><span>掛け終了</span><div class="wh" data-k="eH"></div><b>:</b><div class="wh" data-k="eM"></div><button class="btn ghost" data-now="e">今</button></div>
       <div class="rb"><span><i style="font-style:normal;display:inline-block">作業した箱数</i><i style="font-style:normal;display:inline-block">（かんばん枚数）</i></span><div class="fx"><button class="btn ghost" data-bx="-1">−1</button><input id="kBx" type="number" min="1" step="1" inputmode="numeric" value="${esc(kd.bx)}"><button class="btn ghost" data-bx="1">+1</button></div></div>
-      <button class="btn ${kd.ex?'red':'insp'}" id="kReg">${btn}</button>
+      ${fx?`<div class="rk"><button class="btn insp" id="kReg">${btn}<small>途中のぶん</small></button><button class="btn ok" id="kFin">全て完了<small>札を済にする</small></button></div>`:`<button class="btn ${kd.ex?'red':'insp'}" id="kReg">${btn}</button>`}
     </div>
     <div class="foot"><button class="btn ghost" data-close>${kd.ex?'やめる':'もどる'}</button></div>`;
   if(kd.ex){
@@ -858,7 +862,14 @@ function drawKake(){
   box.querySelectorAll('[data-now]').forEach(b=>b.onclick=()=>{const d=new Date(),p=b.dataset.now;kd.t[p+'H']=d.getHours();kd.t[p+'M']=d.getMinutes();drawKake()});
   box.querySelectorAll('[data-bx]').forEach(b=>b.onclick=()=>{kd.bx=Math.max(1,(+$('#kBx').value||0)+(+b.dataset.bx));$('#kBx').value=kd.bx});
   $('#kBx').oninput=e=>kd.bx=e.target.value;
-  $('#kReg').onclick=()=>{
+  const reg=fin=>{
+    if(fin&&$('#kBx').value===''){   /* 箱数なしの「全て完了」＝今日最後の途中の登録を完了にする */
+      const td=bizYmd(Date.now()),last=Object.values(jobs).filter(j=>isMid(j)&&j.st!=='cancel'&&!isEx(j)&&nh(j.hin)===nh(part)&&j.t1&&bizYmd(j.t1)===td).sort((a,b)=>b.t1-a.t1)[0];
+      if(!last){alert('作業した箱数を入れてください（今日の途中の登録がありません）');return}
+      if(!confirm(part+' を全て完了（済）にしますか？\n箱数は増やしません（今日の途中の登録 '+fn(last.n)+'箱を完了にします）'))return;
+      last.kb=[last.kb[0]];upsert(last);beep(1500,.08,1);toast(part+' を済にしました');
+      const back=kd.pri;closeModal();if(back)setTimeout(openKakePri,60);return;
+    }
     const bx=+$('#kBx').value,d0=new Date(),pt=kd.ex?$('#kHin').value.normalize('NFKC').trim():part;
     d0.setSeconds(0,0);
     const st=new Date(d0).setHours(kd.t.sH,kd.t.sM),en=new Date(d0).setHours(kd.t.eH,kd.t.eM);
@@ -867,9 +878,10 @@ function drawKake(){
     if(en<st){alert('掛け終了の時間が、掛け開始より前になっています');return}
     if($('#kBx').value===''||!Number.isInteger(bx)||bx<1){alert('作業した箱数を1以上の整数で入れてください');return}
     if(en===st&&!confirm('掛けた時間が0分です（開始と終了が同じ）。このまま登録しますか？\n0分のものは、能率の計算に入りません。'))return;
-    const ex=kd.ex;kakeRegister({part:pt,n:bx,start:st,end:en,ex});beep(1500,.08,1);
+    const ex=kd.ex;kakeRegister({part:pt,n:bx,start:st,end:en,ex,mid:!!fx&&!fin});beep(1500,.08,1);
     const back=kd.pri;closeModal();if(back)setTimeout(openKakePri,60);   /* 優先順番から開いたときは一覧にもどる */
   };
+  $('#kReg').onclick=()=>reg(false);if(fx)$('#kFin').onclick=()=>reg(true);
 }
 
 /* ====== 検査用段取り：掛け完了 → 準備OK → 検査へ ====== */
@@ -1276,8 +1288,10 @@ function limitState(){
   const by={};L.slice().sort((x,y)=>x.ti-y.ti||x.ai-y.ai||x.i-y.i).forEach(x=>{(by[nh(x.it.part)]=by[nh(x.it.part)]||[]).push(x)});
   /* 済＝その品番を検査用段取りへ1回送ったら、リミットの早い札から1つずつ済にする（必要数に届かなくてもよい。2回仕掛けは札を2つに分けておく） */
   Object.keys(by).forEach(k=>{const js=q[k]||[];let ji=0;
-    by[k].forEach(x=>{x.need=0;x.done=0;x.rem=0;x.last=null;if(!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand)return;   /* 生産なしの札は数えない（必要数が読めない札は数える） */
-      if(ji<js.length){x.done=1;x.last=js[ji++]}})});
+    const fin=js.filter(j=>!isMid(j)),lf=fin.length?fin[fin.length-1].t1:0,mid=js.filter(j=>isMid(j)&&j.t1>lf).reduce((a,j)=>a+(+j.n||0),0);   /* 途中の登録は済に数えない。最後の完了より後の途中ぶんは、まだ済でない最初の札に「途中」 */
+    let mk=false;
+    by[k].forEach(x=>{x.need=0;x.done=0;x.rem=0;x.last=null;x.mid=0;if(!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand)return;   /* 生産なしの札は数えない（必要数が読めない札は数える） */
+      if(ji<fin.length){x.done=1;x.last=fin[ji++]}else if(!mk&&mid){x.mid=mid;mk=true}})});
   L.forEach(x=>{x.nop=!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand;x.isDone=x.done>0;x.job=x.isDone?x.last:null;x.late=!x.isDone&&!x.nop&&nowM>limit.times[x.ti]});
   L.model=m;return L;
 }
@@ -1290,13 +1304,13 @@ function renderLimit(){
   const ach=limit.areas.map((a,ai)=>{const n=need.filter(x=>x.ai===ai),d=n.filter(x=>x.isDone).length,lt=late.filter(x=>x.ai===ai).length;
     return `<span class="${n.length&&d===n.length?'all':lt?'late':''}">${esc(a.area)} ${d}/${n.length}${lt?'　遅れ'+lt:''}</span>`}).join('');
   const cell=x=>{const it=x.it;   /* カードは品番だけ（ハンガー・必要数・基準時間は、タップした登録画面に出す） */
-    return `<button class="li ${x.isDone?'done':x.late?'late':x.nop?'nop':''}${it.hand?' hand':''}${it.piece?' sp':''}" data-li="${esc(x.key)}">${x.isDone?'済 ':''}${esc(it.part)}${it.piece?`<span class="pc">${it.piece}</span>`:''}${it.hand?'<span class="hb">手入力</span>':''}</button>`};
+    return `<button class="li ${x.isDone?'done':x.late?'late':x.nop?'nop':''}${it.hand?' hand':''}${it.piece?' sp':''}" data-li="${esc(x.key)}">${x.isDone?'済 ':''}${esc(it.part)}${x.mid?`<span class="md">途中${fn(x.mid)}箱</span>`:''}${it.piece?`<span class="pc">${it.piece}</span>`:''}${it.hand?'<span class="hb">手入力</span>':''}</button>`};
   const colT=limit.times.map((t,ti)=>{const l=L.filter(x=>x.ti===ti);return{h:l.reduce((a,x)=>a+(x.it.h||0),0),n:l.length}});
   b.innerHTML=`<div class="lp"><div class="t">${esc(limit.title||'進捗管理（タイムリミット表）')}　今日の進み具合 <b>${done.length}</b> / ${need.length} 件（${pc}%）</div>
     <div class="lbar"><div style="width:${pc}%"></div></div><div class="lch">${ach}</div></div>
    ${late.length?`<div class="lp" style="border-color:var(--bad)"><div class="t" style="color:var(--bad)">遅れ ${late.length} 件<span class="hint">　リミット時刻を過ぎて、まだ送信していない品番</span></div>
      <div class="lch">${late.map(x=>`<span class="late">${esc(limit.areas[x.ai].area)}　${hm0(limit.times[x.ti])}　${esc(llabel(x.it))}</span>`).join('')}</div></div>`:''}
-   <div class="hint">品番をタップ → ${esc(SN(0))}の登録画面（掛けの開始・終了と箱数）が開きます（1回送ると「済」）。赤＝リミット時刻を過ぎて未完了</div>
+   <div class="hint">品番をタップ → ${esc(SN(0))}の登録画面（掛けの開始・終了と箱数）が開きます（「全て完了」で「済」。「登録する」は途中＝黄色の「途中○箱」）。赤＝リミット時刻を過ぎて未完了</div>
    <div class="row" style="align-items:center;gap:.5rem"><button class="btn sm" id="lPrev">前日の配置に戻す</button><button class="btn sm" id="lSavePrev">今の配置を保存</button><button class="btn sm" id="lReset">Excelの並びに戻す</button>${m.removed.length?`<button class="btn sm" id="lRem">外した品番（${m.removed.length}）</button>`:''}<span class="lzoom"><button class="btn sm" id="lzOut" aria-label="縮小">－</button><span id="lzLbl">100%</span><button class="btn sm" id="lzIn" aria-label="拡大">＋</button><button class="btn sm" id="lzFit">全体</button></span><button class="btn ok" id="lXlsx" style="min-height:2.8rem;font-size:1.05rem">Excelに出力</button></div>
    <div class="hint">${esc(lePrevLabel())}</div>
    <div class="hint">品番を<b>長押し</b>して動かす＝並べ替え（別のエリア・別の時刻の列へも。入れた列の時刻がリミットになります）／ゴミ箱の上で離す＝外す／動かさずに離す＝分割／空いた所をタップ＝品番を手入力<br>マウスのとき：押したまま動かす＝並べ替え・外す／右クリック＝分割</div>
