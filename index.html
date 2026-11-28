@@ -321,7 +321,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
     <button class="ibtn andon" id="btnAndon">呼び出し</button>
     <button class="ibtn" id="btnFull">全画面</button>
     <button class="ibtn" id="btnSet">設定</button>
-    <span class="ver">ver 2026-11-28b</span>
+    <span class="ver">ver 2026-11-28c</span>
   </header>
   <main id="main">
     <section class="pane" id="paneDan1">
@@ -363,7 +363,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
 <script>
 'use strict';
 /* ====== 基本 ====== */
-const VER='2026-11-28b';
+const VER='2026-11-28c';
 const XMLH='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?'+'>';   /* Googleの画面（HtmlService）が「<と?を続けた並び」を特別に扱うため、文字をつなげて書く */
 /* Googleのウェブアプリから開いたとき（Code.gs の画面）は google.script.run でデータ置き場とやりとりする（URLの入力は不要） */
 const onGas=typeof google==='object'&&!!(google.script&&google.script.run);
@@ -1237,6 +1237,7 @@ const lclone=o=>JSON.parse(JSON.stringify(o));
 function leArr(){const m=limitModel();return{order:lclone(m.order),removed:m.removed.slice(),splits:Object.assign({},m.splits),added:lclone(leGet().added||{})}}
 function leSaveDoc(E){
   const id=leId(),cur=jobs[id]?lclone(jobs[id]):{id,tab:S.name,hin:'リミット表の編集',sei:'',maker:'',qty:null,n:0,nq:0,ins:0,t0:null,t1:null,eta:null,stage:10,st:'wait',tp:Date.now(),kb:{}};
+  if(E.fin===undefined){const g=leGet();if(g.fin)E.fin=g.fin}   /* 「すべて終了」で済にした札（fin:{札のkey:日付}）は、配置を変えても残す */
   cur.kb=E;cur.tab=S.name;upsert(cur);
 }
 function leEdit(fn){
@@ -1274,6 +1275,10 @@ function openLimitSavePrev(){
 function leMove(k,ai,ti,pos){leEdit(E=>{const f=lwhere(E.order,k);if(!f)return;if(f.a===ai&&f.t===ti&&f.j<pos)pos--;E.order[f.a][f.t].splice(f.j,1);E.order[ai][ti].splice(pos,0,k)})}
 function leRemove(k){leEdit((E,m)=>{const w=lwhere(E.order,k);if(w)E.order[w.a][w.t].splice(w.j,1);if(m.units[k]&&m.units[k].hand)delete E.added[k];else E.removed.push(k)})}
 function leRestore(k){leEdit(E=>{E.removed=E.removed.filter(x=>x!==k)})}
+/* すべて終了：箱数を送らずに、その札を今日の済にする（分割の画面から）。on=false で取り消し */
+function leFin(k,on){const old=lclone(leGet()),E=lclone(old),td=bizYmd(Date.now()),f={};
+  Object.keys(E.fin||{}).forEach(x=>{if(E.fin[x]===td)f[x]=td});if(on)f[k]=td;else delete f[k];E.fin=f;leSaveDoc(E);
+  const u=limitModel().units[k];toast((u?llabel(u):'')+(on?' を済にしました':' の済を取り消しました'),()=>leSaveDoc(old))}
 function leSplit(k,n){leEdit(E=>{const w=lwhere(E.order,k);if(!w)return;E.splits[k]=n;E.order[w.a][w.t].splice(w.j,1,...pcKeys(k,n))})}
 function leUnsplit(pk,bk){leEdit(E=>{const ps=pcKeys(bk,E.splits[bk]||0);ps.forEach(u=>{if(u!==pk){const x=lwhere(E.order,u);if(x)E.order[x.a][x.t].splice(x.j,1)}});
   const at=lwhere(E.order,pk);if(at)E.order[at.a][at.t].splice(at.j,1,bk);E.removed=E.removed.filter(u=>ps.indexOf(u)<0);delete E.splits[bk]})}
@@ -1282,7 +1287,7 @@ function leReset(){leEdit(E=>{E.order=E.order.map(c=>c.map(()=>[]));E.removed=[]
 const boxesOf=j=>+(j.qty??j.n)||0;
 function limitState(){
   if(!limit)return[];
-  const m=limitModel(),td=bizYmd(Date.now()),nowM=bizNowM(),q={};
+  const m=limitModel(),td=bizYmd(Date.now()),nowM=bizNowM(),q={},FN=leGet().fin||{};
   Object.values(jobs).filter(j=>j.t1&&!j.only&&!isEx(j)&&j.st!=='cancel'&&stg(j)>=2&&stg(j)<9&&bizYmd(j.t1)===td).sort((a,b)=>a.t1-b.t1).forEach(j=>(q[nh(j.hin)]=q[nh(j.hin)]||[]).push(j));   /* 突発は数えない */
   const L=[];m.order.forEach((cols,ai)=>cols.forEach((list,ti)=>list.forEach((k,i)=>L.push({ai,ti,i,key:k,it:m.units[k]}))));
   const by={};L.slice().sort((x,y)=>x.ti-y.ti||x.ai-y.ai||x.i-y.i).forEach(x=>{(by[nh(x.it.part)]=by[nh(x.it.part)]||[]).push(x)});
@@ -1290,8 +1295,8 @@ function limitState(){
   Object.keys(by).forEach(k=>{const js=q[k]||[];let ji=0;
     const fin=js.filter(j=>!isMid(j)),lf=fin.length?fin[fin.length-1].t1:0,mid=js.filter(j=>isMid(j)&&j.t1>lf).reduce((a,j)=>a+(+j.n||0),0);   /* 途中の登録は済に数えない。最後の完了より後の途中ぶんは、まだ済でない最初の札に「途中」 */
     let mk=false;const np=x=>!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand;   /* 生産なし（今月の必要数が0）の札 */
-    by[k].forEach(x=>{x.need=0;x.done=0;x.rem=0;x.last=null;x.mid=0});
-    [by[k].filter(x=>!np(x)),by[k].filter(np)].forEach(g=>g.forEach(x=>{   /* 生産ありの札から済にし、のこりは生産なしの札へ（「全て完了」を押したら、生産なしの札でも済） */
+    by[k].forEach(x=>{x.need=0;x.done=0;x.rem=0;x.last=null;x.mid=0;x.man=FN[x.key]===td;if(x.man)x.done=1});   /* すべて終了（手で済）の札は、送信を数えない */
+    [by[k].filter(x=>!x.man&&!np(x)),by[k].filter(x=>!x.man&&np(x))].forEach(g=>g.forEach(x=>{   /* 生産ありの札から済にし、のこりは生産なしの札へ（「全て完了」を押したら、生産なしの札でも済） */
       if(ji<fin.length){x.done=1;x.last=fin[ji++]}else if(!mk&&mid){x.mid=mid;mk=true}}))});
   L.forEach(x=>{x.nop=!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand;x.isDone=x.done>0;x.job=x.isDone?x.last:null;x.late=!x.isDone&&!x.nop&&nowM>limit.times[x.ti]});
   L.model=m;return L;
@@ -1325,10 +1330,14 @@ function openLimitSplit(k){
   const u=limitModel().units[k];if(!u)return;
   const body=u.piece
     ?`<div class="rsn" style="grid-template-columns:1fr"><button class="btn end" data-un="1">分割をやめる（元の1つに戻す）</button></div><div class="dnote">分けた札をまとめて、元の1つに戻します（この札の場所に戻ります）。</div>`
-    :`<div class="rsn" style="grid-template-columns:repeat(3,1fr)">${[2,3,4].map(n=>`<button class="btn end" data-n="${n}">${n}分割</button>`).join('')}</div>${u.hand?'<div class="foot" style="justify-content:flex-start"><button class="btn sm" data-ed="1">内容を直す</button></div>':''}
-      <div class="dnote">必要時間と必要数を分割数で割って繰り上げます（必要時間は0.1h単位、必要数は1単位）。分けた札は1つずつ、長押しで別の時刻へ動かせます。1つ送信するごとに、札が1つずつ済になります。</div>`;
-  openModal(`<h3>${esc(llabel(u))}</h3>${body}<div class="foot"><button class="btn ghost" data-close>とじる</button></div>`,()=>{
+    :`<div class="rsn" style="grid-template-columns:repeat(3,1fr)">${[2,3,4].map(n=>`<button class="btn end" data-n="${n}" style="padding:0 .3rem;white-space:nowrap">${n}分割</button>`).join('')}</div>${u.hand?'<div class="foot" style="justify-content:flex-start"><button class="btn sm" data-ed="1">内容を直す</button></div>':''}
+      <div class="dnote"><span style="display:inline-block">必要時間と必要数を分割数で割って繰り上げます</span><span style="display:inline-block">（必要時間は0.1h単位、必要数は1単位）。</span><span style="display:inline-block">分けた札は1つずつ、長押しで別の時刻へ動かせます。</span><span style="display:inline-block">「全て完了」を押すごとに、札が1つずつ済になります。</span></div>`;
+  const xs=limitState().find(y=>y.key===k),man=xs&&xs.man,dn=xs&&xs.isDone;
+  const fin=man?`<div class="rsn" style="grid-template-columns:1fr;margin-top:.6rem"><button class="btn ghost" data-fin="0" style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2">済を取り消す<small style="font-size:.8rem;font-weight:700;white-space:nowrap">すべて終了をやめる</small></button></div>`
+    :dn?'':`<div class="rsn" style="grid-template-columns:1fr;margin-top:.6rem"><button class="btn ok" data-fin="1" style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2">すべて終了<small style="font-size:.8rem;font-weight:700;white-space:nowrap">この札を済にする</small></button></div><div class="dnote"><span style="display:inline-block">箱数は送りません。</span><span style="display:inline-block">箱を送るときは、札をタップした</span><span style="display:inline-block">登録画面の「全て完了」を使います。</span></div>`;
+  openModal(`<h3>${esc(llabel(u))}</h3>${body}${fin}<div class="foot"><button class="btn ghost" data-close>とじる</button></div>`,()=>{
     lopenedAt=performance.now();const d=$('#dlg');
+    d.querySelectorAll('[data-fin]').forEach(b=>b.onclick=()=>{if(ltooSoon())return;closeModal();leFin(k,b.dataset.fin==='1')});
     d.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{if(ltooSoon())return;closeModal();leSplit(k,+b.dataset.n)});
     d.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{if(ltooSoon())return;closeModal();leUnsplit(k,u.base)});
     d.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{if(ltooSoon())return;closeModal();openLimitForm({k:u.key})});
@@ -1445,7 +1454,7 @@ let lpinch=null;const ldist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY
 function exportLimitXlsx(){
   if(!limit)return;
   const L=limitState(),T=limit.times,A=limit.areas,nd=new Date();
-  const need=L.filter(x=>!x.nop||x.job),dn=need.filter(x=>x.job).length,late=L.filter(x=>x.late).length,pc=need.length?Math.round(dn/need.length*100):0;
+  const need=L.filter(x=>!x.nop||x.isDone),dn=need.filter(x=>x.isDone).length,late=L.filter(x=>x.late).length,pc=need.length?Math.round(dn/need.length*100):0;
   const ST=[],sid=o=>{const k=JSON.stringify(o);let i=ST.findIndex(x=>x.k===k);if(i<0){ST.push({k,o});i=ST.length-1}return i+1};
   const BASE={fill:'',color:'FF000000',bold:0,size:11,border:'thin',align:'center'};
   const sty=o=>sid(Object.assign({},BASE,o));
@@ -1456,7 +1465,7 @@ function exportLimitXlsx(){
   merge(2,1,2,NC,'出力 '+nd.getFullYear()+'/'+pad(nd.getMonth()+1)+'/'+pad(nd.getDate())+' '+hm(nd.getTime())+'　済み '+dn+' ／ '+need.length+' 件（'+pc+'%）'+(late?'　遅れ '+late+' 件':''),sty({size:10,border:'none',align:'left',color:'FF5B6577'}));
   merge(3,1,4,1,'作業エリア',sty({bold:1,color:'FFFFFFFF',fill:'FF1F4E78'}));
   T.forEach((t,ti)=>{const c=2+ti*4;merge(3,c,3,c+3,hm0(t),sty({bold:1,color:'FFFFFFFF',fill:'FF1F4E78'}));['品番','必要時間','ハンガー',QL()].forEach((h,k)=>put(4,c+k,h,sty({bold:1,fill:'FFD9E1F2'})))});
-  const state=x=>x.job?{fill:'FFD9D9D9',color:'FF777777'}:x.late?{fill:'FFFCE8E6',color:'FFD93025'}:x.it.hand?{fill:'FFE8F0FE',color:'FF1A4FA0'}:x.it.piece?{fill:'FFFFF2CC'}:{};
+  const state=x=>x.isDone?{fill:'FFD9D9D9',color:'FF777777'}:x.late?{fill:'FFFCE8E6',color:'FFD93025'}:x.it.hand?{fill:'FFE8F0FE',color:'FF1A4FA0'}:x.it.piece?{fill:'FFFFF2CC'}:{};
   let r=5;
   A.forEach((a,ai)=>{
     const col=T.map((t,ti)=>L.filter(x=>x.ai===ai&&x.ti===ti)),n=Math.max(1,...col.map(c=>c.length));
@@ -1464,7 +1473,7 @@ function exportLimitXlsx(){
     for(let i=0;i<n;i++)T.forEach((t,ti)=>{const x=col[ti][i],c=2+ti*4;
       if(!x){for(let k=0;k<4;k++)put(r+i,c+k,'',sty({}));return}
       const st=state(x),it=x.it;
-      put(r+i,c,it.part+(it.piece?'（'+it.piece+'）':'')+(it.hand?'［手入力］':'')+(x.job?'　済 '+hm(x.job.t1):''),sty(Object.assign({bold:1},st)));
+      put(r+i,c,it.part+(it.piece?'（'+it.piece+'）':'')+(it.hand?'［手入力］':'')+(x.job?'　済 '+hm(x.job.t1):x.isDone?'　済':''),sty(Object.assign({bold:1},st)));
       put(r+i,c+1,'('+(it.h||0).toFixed(1)+'h)',sty(st));put(r+i,c+2,it.hanger||'',sty(st));put(r+i,c+3,it.qty===''?'':+it.qty,sty(st));
     });
     r+=n;
