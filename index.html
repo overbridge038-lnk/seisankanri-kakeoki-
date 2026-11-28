@@ -300,9 +300,9 @@ body.drag-on{user-select:none;-webkit-user-select:none}
 .ship .shh{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:1.15rem}.ship .n0{display:inline-flex;align-items:center;justify-content:center;min-width:1.8rem;height:1.8rem;border-radius:.4rem;background:#b45309;color:#fff;font-weight:900}
 .ship .nb{background:#dc2626;color:#fff;border-radius:99px;padding:.1rem .6rem;font-size:.9rem;font-weight:800}
 .ship .shl{margin:.4rem 0;max-height:14rem;overflow:auto}
-.ship .shm{padding:.35rem .5rem;border-radius:.5rem;background:#f1f5f9;margin-bottom:.3rem}.ship .shm.me{background:#e0f2fe}.ship .shm.un{background:#fde68a;border:1px solid #f59e0b}
-.ship .shd{float:right;margin-left:.5rem;min-height:2.2rem;padding:0 .8rem;border:1px solid #fca5a5;background:#fff;color:var(--bad);border-radius:.5rem;font-size:.9rem;font-weight:800;cursor:pointer}
-.ship .who{font-weight:800;margin-right:.5rem}.ship .tm{font-size:.8rem;color:var(--mut)}.ship .tx{font-size:1.1rem;font-weight:600;white-space:pre-wrap;word-break:break-all;margin-top:.1rem}
+.ship .shm,#shHist .shm{padding:.35rem .5rem;border-radius:.5rem;background:#f1f5f9;margin-bottom:.3rem}.ship .shm.me,#shHist .shm.me{background:#e0f2fe}.ship .shm.un,#shHist .shm.un{background:#fde68a;border:1px solid #f59e0b}
+.ship .shd,#shHist .shd{float:right;margin-left:.5rem;min-height:2.2rem;padding:0 .8rem;border:1px solid #fca5a5;background:#fff;color:var(--bad);border-radius:.5rem;font-size:.9rem;font-weight:800;cursor:pointer}
+.ship .who,#shHist .who{font-weight:800;margin-right:.5rem}.ship .tm,#shHist .tm{font-size:.8rem;color:var(--mut)}.ship .tx,#shHist .tx{font-size:1.1rem;font-weight:600;white-space:pre-wrap;word-break:break-all;margin-top:.1rem}
 .ship .shi{display:flex;gap:.4rem;margin-top:.4rem}.ship .shi input{flex:1;min-width:0;font-size:1.1rem}.ship .shi .btn{min-height:2.8rem;padding:0 1.2rem}
 .chp{display:inline-block;margin-left:.4rem;padding:.05rem .55rem;border-radius:.5rem;background:#e0f2fe;color:#075985;font-size:.95rem;font-weight:800;vertical-align:middle;white-space:nowrap}
 .jr .ar{display:inline-block;margin-right:.3rem;padding:0 .3rem;border-radius:.3rem;background:#e2e8f0;color:#334155;font-size:.7rem;font-weight:800;vertical-align:middle}
@@ -327,7 +327,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
     <button class="ibtn andon" id="btnAndon">呼び出し</button>
     <button class="ibtn" id="btnFull">全画面</button>
     <button class="ibtn" id="btnSet">設定</button>
-    <span class="ver">ver 2026-11-28f</span>
+    <span class="ver">ver 2026-11-28g</span>
   </header>
   <main id="main">
     <section class="pane" id="paneDan1">
@@ -369,7 +369,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
 <script>
 'use strict';
 /* ====== 基本 ====== */
-const VER='2026-11-28f';
+const VER='2026-11-28g';
 const XMLH='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?'+'>';   /* Googleの画面（HtmlService）が「<と?を続けた並び」を特別に扱うため、文字をつなげて書く */
 /* Googleのウェブアプリから開いたとき（Code.gs の画面）は google.script.run でデータ置き場とやりとりする（URLの入力は不要） */
 const onGas=typeof google==='object'&&!!(google.script&&google.script.run);
@@ -526,7 +526,7 @@ async function poll(){
     const j=await gas('GET',{action:'list'});const ob=outbox();let ch=false;const shr=[];
     for(const x of j.jobs){if(stg(x)===12){shr.push(x);continue}if(ob[x.id])continue;const c=jobs[x.id];if(!c||x.u>c.u){jobs[x.id]=x;jshadow[x.id]=JSON.stringify(x);ch=true}}
     if(ch){saveJobs();renderAll()}setNet(true);
-    shApply(shr).catch(()=>{});verCheck(shr);
+    shApply(shr).catch(()=>{});verCheck(shr);shipPwCheck(shr);
   }catch(e){setNet(false)}
 }
 async function fetchMaster(){
@@ -1587,12 +1587,12 @@ async function renderJisseki(){
 }
 /* ====== データの削除（意図して消す。パスワードが必要） ======
    消したデータは 取消(cancel) として残す（全端末・Googleから一覧と実績には出なくなる）。誰が消したかは修正記録(adj)に残す。 */
-function askPw(title,detail,okLabel,onOk){
+function askPw(title,detail,okLabel,onOk,check,im){   /* check＝パスワードの確かめ方（なければ削除のパスワード）／im＝キーボード（numeric か text） */
   openModal(`<h3>${title}</h3>${detail}
-    <div class="hr" style="margin-top:.7rem"><label class="w">パスワード<input id="pwIn" type="password" inputmode="numeric" autocomplete="off"></label></div>
+    <div class="hr" style="margin-top:.7rem"><label class="w">パスワード<input id="pwIn" type="password" inputmode="${im||'numeric'}" autocomplete="off"></label></div>
     <div class="foot"><button class="btn ghost" data-close>やめる</button><button class="btn red" id="pwOk">${okLabel}</button></div>`,()=>{
     $('#pwIn').focus();$('#pwIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#pwOk').click()}};
-    $('#pwOk').onclick=()=>{if($('#pwIn').value!==S.delPw){alert('パスワードがちがいます');$('#pwIn').value='';$('#pwIn').focus();return}closeModal();onOk()};
+    $('#pwOk').onclick=()=>{if(!(check?check($('#pwIn').value):$('#pwIn').value===S.delPw)){alert('パスワードがちがいます');$('#pwIn').value='';$('#pwIn').focus();return}closeModal();onOk()};
   });
 }
 async function afterDel(){   /* 送信がすむのを少し待ってから、実績を読み直す */
@@ -1802,7 +1802,47 @@ function toast(msg){$('#toastMsg').textContent=msg;if(HB)histLabel=msg;$('#toast
    出荷の人も現場も、同じ画面の「0 出荷からの連絡」に書き込む（名前＝タブレット名）。新しい順。7日ぶん残す。
    1件＝stage 11 の記録（hin=本文 / tab=書いた端末 / tp=書いた時刻）。実績・Excelには出ない。元に戻す／やり直すの対象外。
    自分以外の新しい書き込みがあると、枠が黄色くなり、短い音を1回鳴らす。「読んだ」で戻る（読んだ時刻はこの端末にだけ覚える） */
-const SHIP_DAYS=7,SHIP_MAX=200;let shipAll=false,shipBeeped=Date.now();
+const SHIP_DAYS=7,SHIP_MAX=200;let shipBeeped=Date.now();
+/* 連絡の履歴を消すパスワード（削除のパスワードとは別）。全端末で同じ：stage 12 の記録（id=SH-shpw#0、kb={k:'shpw',h:ハッシュ,v:変えた時刻}）。
+   公開のリポジトリなので、パスワードの文字は書かず、ハッシュだけを持つ（はじめのパスワードのハッシュ＝SHIP_PW0） */
+const SHIP_PW0='1249w2a1vcazt4';
+const pwHash=s=>{let h1=0xdeadbeef^7,h2=0x41c6ce57^7;const t='seisankanri:'+s;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (h2>>>0).toString(36)+(h1>>>0).toString(36)};
+const shipPw=()=>load('shipPw',null)||{h:SHIP_PW0,v:0};
+const shipPwOk=v=>pwHash(v)===shipPw().h;
+let shipPwSent=0;
+function shipPwCheck(rows){   /* poll のたび：サーバーが新しければ取り込み、この端末が新しければ送る（送れなかったら次の通信でやりなおす） */
+  if(!live())return;let sv=null;rows.forEach(x=>{if(x.kb&&x.kb.k==='shpw'&&(!sv||+x.kb.v>+sv.v))sv=x.kb});
+  const me=shipPw();if(sv&&+sv.v>+me.v){save('shipPw',{h:String(sv.h),v:+sv.v});return}
+  if(me.v>0&&(!sv||me.v>+sv.v)&&Date.now()-shipPwSent>30000){shipPwSent=Date.now();
+    gas('POST',null,{action:'upsert',jobs:[{id:'SH-shpw#0',tab:S.name,hin:'共有データ（連絡のパスワード）',sei:'',maker:'',qty:null,n:0,nq:0,ins:0,t0:null,t1:null,eta:null,stage:12,st:'wait',tp:me.v,u:Date.now(),kb:{k:'shpw',h:me.h,v:me.v}}]}).catch(()=>{})}
+}
+function shipClearAll(){   /* 連絡の履歴を、今日のぶんもふくめて全部消す（全部の端末から消える） */
+  const L=Object.values(jobs).filter(j=>stg(j)===11&&j.st!=='cancel');
+  if(!L.length){alert('消す連絡はありません');return}
+  askPw('連絡の履歴を、すべて消しますか？',`<div class="big">${L.length}件</div><div style="color:var(--bad);font-weight:800">今日のぶんもふくめて、全部のタブレットから消えます。元に戻せません</div>`,'すべて消す',()=>{
+    const now=Date.now();L.forEach(j=>{j.st='cancel';j.td=now});upsertAll(L);toast('連絡の履歴を、すべて消しました')},shipPwOk,'text');
+}
+function shipPwChange(){
+  openModal(`<h3>連絡の履歴を消すパスワードを変える</h3>
+    <div class="hr" style="margin-top:.4rem"><label class="w">今のパスワード<input id="spOld" type="password" autocomplete="off"></label>
+    <label class="w">新しいパスワード<input id="spNew" type="password" autocomplete="off"></label>
+    <label class="w">新しいパスワード（もう一度）<input id="spNew2" type="password" autocomplete="off"></label></div>
+    <div class="dnote">全部のタブレットで、新しいパスワードになります</div>
+    <div class="foot"><button class="btn ghost" data-close>やめる</button><button class="btn fin" id="spSave">変える</button></div>`,()=>{
+    $('#spOld').focus();
+    $('#spSave').onclick=()=>{const n=$('#spNew').value;
+      if(!shipPwOk($('#spOld').value)){alert('今のパスワードがちがいます');return}
+      if(n.length<4){alert('新しいパスワードは4文字以上にしてください');return}
+      if(n!==$('#spNew2').value){alert('新しいパスワードが2つでちがっています');return}
+      save('shipPw',{h:pwHash(n),v:Date.now()});shipPwSent=0;closeModal();toast('連絡の履歴を消すパスワードを変えました');if(live())poll()}});
+}
+function openShipHist(){   /* 連絡の履歴（7日ぶん）。日付ごとに、新しい順 */
+  const draw=()=>{const L=shipMsgs(),el=$('#shHist');if(!el)return;let d0='';
+    el.innerHTML=L.length?L.map(j=>{const d=new Date(j.tp),dd=(d.getMonth()+1)+'/'+d.getDate()+'（'+'日月火水木金土'[d.getDay()]+'）',h=dd!==d0?`<h2 style="margin:.7rem 0 .3rem">${dd}</h2>`:'';d0=dd;
+      return h+`<div class="shm${j.tab===S.name?' me':''}"><span class="who">${esc(j.tab)}</span><span class="tm">${hm(j.tp)}</span>${j.tab===S.name?`<button class="shd" data-sd="${esc(j.id)}" aria-label="この連絡を消す">消す</button>`:''}<div class="tx">${esc(j.hin)}</div></div>`}).join(''):'<div class="empty">この7日間の連絡はありません</div>'};
+  openModal(`<div style="position:sticky;top:-1.3rem;margin:-1.3rem -1.3rem 0;padding:1.3rem 1.3rem .3rem;background:#fff;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem"><h3>出荷からの連絡の履歴<span class="hint" style="display:block;font-weight:600">7日ぶん。新しい順</span></h3><button class="btn ghost" data-close>とじる</button></div><div id="shHist"></div>`,()=>{
+    draw();$('#shHist').onclick=e=>{const d=e.target.closest('[data-sd]');if(d){shipDel(d.dataset.sd);draw()}}});
+}
 const shipMsgs=()=>{const lim=Date.now()-SHIP_DAYS*864e5;return Object.values(jobs).filter(j=>stg(j)===11&&j.st!=='cancel'&&(j.tp||0)>=lim).sort((a,b)=>b.tp-a.tp)};
 function shipSend(){
   const el=$('#shipIn');if(!el)return;const t=el.value.replace(/\s+/g,' ').trim();if(!t){el.focus();return}
@@ -1821,11 +1861,10 @@ function renderShip(){
   const box=$('#shipBox');if(!box)return;
   if(!showDan1()||view!=='main'){box.style.display='none';return}
   box.style.display='';
-  const L=shipMsgs(),rd=load('shipRead',0),un=L.filter(j=>j.tab!==S.name&&j.tp>rd),show=shipAll?L:L.slice(0,4),keep=box.querySelector('#shipIn'),draft=keep?keep.value:'',hadFocus=!!keep&&document.activeElement===keep;
+  const L=shipMsgs(),rd=load('shipRead',0),un=L.filter(j=>j.tab!==S.name&&j.tp>rd),show=L.slice(0,4),keep=box.querySelector('#shipIn'),draft=keep?keep.value:'',hadFocus=!!keep&&document.activeElement===keep;
   box.classList.toggle('new',un.length>0);
-  box.innerHTML=`<div class="shh"><span class="n0">0</span><b>出荷からの連絡</b>${un.length?`<span class="nb">新着 ${un.length} 件</span><button class="btn sm" id="shipRd">読んだ</button>`:''}</div>
+  box.innerHTML=`<div class="shh"><span class="n0">0</span><b>出荷からの連絡</b>${un.length?`<span class="nb">新着 ${un.length} 件</span><button class="btn sm" id="shipRd">読んだ</button>`:''}<button class="btn sm" id="shipHist" style="margin-left:auto">履歴${L.length?'（'+L.length+'件）':''}</button></div>
    <div class="shl">${show.length?show.map(j=>`<div class="shm${j.tab===S.name?' me':''}${j.tp>rd&&j.tab!==S.name?' un':''}"><span class="who">${esc(j.tab)}</span><span class="tm">${new Date(j.tp).getMonth()+1}/${new Date(j.tp).getDate()} ${hm(j.tp)}</span>${j.tab===S.name?`<button class="shd" data-sd="${esc(j.id)}" aria-label="この連絡を消す">消す</button>`:''}<div class="tx">${esc(j.hin)}</div></div>`).join(''):'<div class="hint">まだ連絡はありません</div>'}</div>
-   ${L.length>4?`<button class="btn sm" id="shipMore">${shipAll?'新しい4件だけ見る':'ぜんぶ見る（'+L.length+'件）'}</button>`:''}
    <div class="shi"><input id="shipIn" maxlength="${SHIP_MAX}" placeholder="連絡や返信を入れる（${SHIP_MAX}文字まで）" autocomplete="off" value="${esc(draft)}"><button class="btn ok" id="shipGo">送信</button></div>`;
   const ni=box.querySelector('#shipIn');if(ni&&hadFocus){ni.focus();try{ni.setSelectionRange(ni.value.length,ni.value.length)}catch(e){}}
   const latest=un.length?un[0].tp:0;if(latest>shipBeeped){shipBeeped=latest;beep(1500,.12,2)}   /* 新しい連絡：短い音 */
@@ -1833,7 +1872,7 @@ function renderShip(){
 $('#shipBox').addEventListener('click',e=>{
   if(e.target.closest('#shipGo'))shipSend();
   else if(e.target.closest('#shipRd')){save('shipRead',Date.now());renderShip()}
-  else if(e.target.closest('#shipMore')){shipAll=!shipAll;renderShip()}
+  else if(e.target.closest('#shipHist'))openShipHist();
   else{const d=e.target.closest('[data-sd]');if(d)shipDel(d.dataset.sd)}
 });
 $('#shipBox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='shipIn'&&!e.isComposing){e.preventDefault();shipSend()}});
@@ -1922,6 +1961,7 @@ function openSettings(){
   ${PRESET.demo?'':`<div class="f"><label>デモ用ファイル</label><div><button class="btn sm" id="sDemo">デモ用ファイルをつくる</button><div class="dnote">プレゼンで触ってもらう用です。<br>品番マスタ・進捗管理表は入りますが、<br>Apps Script URL・合言葉・パスワードは入りません<br>（Googleにはつながらず、触った内容はその人の端末にだけ残る）</div></div></div>`}
   <div class="f"><label>削除のパスワード</label><div><button class="btn sm" id="sPw">パスワードを変える</button><div class="dnote">実績のデータを削除するとき・前の日までの残りを消すときに使います<br>（はじめは 0000。配布用ファイルにも入ります）</div></div></div>
   <div class="f"><label>前の日までの残り</label><div><button class="btn sm" id="sOld">前の日までの残りを消す</button><div class="dnote">検査用段取り・検査の一覧に残っている、前の日までの品番を消します。<br>全部のタブレットから消えます（記録は「取消」として残ります）</div></div></div>
+  <div class="f"><label>出荷からの連絡</label><div><button class="btn sm" id="sShClr">履歴をすべて消す</button> <button class="btn sm" id="sShPw">パスワードを変える</button><div class="dnote">今日のぶんもふくめて、全部のタブレットから消えます。<br>パスワードは、削除のパスワードとは別です<br>（全部のタブレットで同じ）</div></div></div>
   <div class="f"><label>テストデータ</label><button class="btn sm" id="sClr">テストの記録を全部消す</button></div>
   <div class="foot"><button class="btn ghost" data-close>とじる</button><button class="btn fin" id="sSave">保存</button></div>`,()=>{
     $('#sSave').onclick=()=>{
@@ -1949,6 +1989,8 @@ function openSettings(){
       const n2=L.filter(j=>stg(j)===2).length,n3=L.length-n2;
       askPw('前の日までの残りを消しますか？',`<div class="big">${L.length}件（${esc(SN(2))} ${n2}件・${esc(SN(3))} ${n3}件）</div><div style="color:var(--mut)">全部のタブレットから消えます（記録は「取消」として残ります）</div>`,'消す',()=>{
         const now=Date.now();L.forEach(j=>{j.st='cancel';j.td=now;upsert(j)});toast('前の日までの残り '+L.length+'件を消しました')})};
+    $('#sShClr').onclick=()=>{closeModal();setTimeout(shipClearAll,60)};
+    $('#sShPw').onclick=()=>{closeModal();setTimeout(shipPwChange,60)};
     $('#sPw').onclick=()=>openModal(`<h3>削除のパスワードを変える</h3>
       <div class="hr" style="margin-top:.4rem"><label class="w">今のパスワード<input id="pwOld" type="password" inputmode="numeric" autocomplete="off"></label>
       <label class="w">新しいパスワード<input id="pwNew" type="password" inputmode="numeric" autocomplete="off"></label>
