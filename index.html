@@ -327,7 +327,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
     <button class="ibtn andon" id="btnAndon">呼び出し</button>
     <button class="ibtn" id="btnFull">全画面</button>
     <button class="ibtn" id="btnSet">設定</button>
-    <span class="ver">ver 2026-11-28e</span>
+    <span class="ver">ver 2026-11-28f</span>
   </header>
   <main id="main">
     <section class="pane" id="paneDan1">
@@ -369,7 +369,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
 <script>
 'use strict';
 /* ====== 基本 ====== */
-const VER='2026-11-28e';
+const VER='2026-11-28f';
 const XMLH='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?'+'>';   /* Googleの画面（HtmlService）が「<と?を続けた並び」を特別に扱うため、文字をつなげて書く */
 /* Googleのウェブアプリから開いたとき（Code.gs の画面）は google.script.run でデータ置き場とやりとりする（URLの入力は不要） */
 const onGas=typeof google==='object'&&!!(google.script&&google.script.run);
@@ -1309,11 +1309,11 @@ function limitState(){
   /* 済＝その品番を検査用段取りへ1回送ったら、リミットの早い札から1つずつ済にする（必要数に届かなくてもよい。2回仕掛けは札を2つに分けておく） */
   Object.keys(by).forEach(k=>{const js=q[k]||[];let ji=0;
     const fin=js.filter(j=>!isMid(j)),lf=fin.length?fin[fin.length-1].t1:0,mid=js.filter(j=>isMid(j)&&j.t1>lf).reduce((a,j)=>a+(+j.n||0),0);   /* 途中の登録は済に数えない。最後の完了より後の途中ぶんは、まだ済でない最初の札に「途中」 */
-    let mk=false;const np=x=>!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand;   /* 生産なし（今月の必要数が0）の札 */
+    let mk=false;const np=x=>false;   /* 生産がない札は、人がゴミ箱で外す（必要数0でも、生産なしとして扱わない） */
     by[k].forEach(x=>{x.need=0;x.done=0;x.rem=0;x.last=null;x.mid=0;x.man=FN[x.key]===td;if(x.man)x.done=1});   /* すべて終了（手で済）の札は、送信を数えない */
     [by[k].filter(x=>!x.man&&!np(x)),by[k].filter(x=>!x.man&&np(x))].forEach(g=>g.forEach(x=>{   /* 生産ありの札から済にし、のこりは生産なしの札へ（「全て完了」を押したら、生産なしの札でも済） */
       if(ji<fin.length){x.done=1;x.last=fin[ji++]}else if(!mk&&mid){x.mid=mid;mk=true}}))});
-  L.forEach(x=>{x.nop=!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand;x.isDone=x.done>0;x.job=x.isDone?x.last:null;x.late=!x.isDone&&!x.nop&&nowM>limit.times[x.ti]});
+  L.forEach(x=>{x.nop=false;x.isDone=x.done>0;x.job=x.isDone?x.last:null;x.late=!x.isDone&&!x.nop&&nowM>limit.times[x.ti]});
   L.model=m;return L;
 }
 function renderLimit(){
