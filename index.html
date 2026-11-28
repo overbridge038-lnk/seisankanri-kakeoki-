@@ -201,6 +201,12 @@ main.four .now .hin{font-size:1.5rem}main.four .now .count b{font-size:3.2rem}
 .wi{height:2.4rem;line-height:2.4rem;text-align:center;font-size:1.5rem;font-weight:800;color:#94a3b8;scroll-snap-align:center;cursor:pointer}
 .wi.on{color:#0f172a;font-size:1.9rem;font-weight:900}
 .reg .rb .fx{width:100%}
+.reg .rb .un{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.35rem}.reg .rb .un .btn{min-height:2.8rem;padding:0 .3rem;font-size:1.15rem;background:#fff;color:#334155;border:2px solid var(--line);white-space:nowrap}.reg .rb .un .btn small{font-size:.75rem}.reg .rb .un .btn.on{background:#0f766e;color:#fff;border-color:#0f766e}
+.reg .rb .pv{width:100%;text-align:center;font-size:.95rem;font-weight:700;color:#334155;min-height:1.3rem}
+.reg .rb .pv i{font-style:normal;display:inline-block}
+@media (max-width:520px){.reg .rb .un .btn small{display:none}.reg .rb .pv{font-size:.8rem}}
+#kBx{text-align:center;-moz-appearance:textfield;appearance:textfield}#kBx::-webkit-inner-spin-button,#kBx::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+@media (max-width:520px){#kBx{padding:0 .1rem}}@media (max-width:420px){.reg .rb .fx #kBx{font-size:1.1rem}.reg .rb .fx{grid-template-columns:2.3rem minmax(0,1fr) 2.3rem}}
 @media (max-width:340px){.reg .tp .wh{width:3rem}.reg .tp b{font-size:1.3rem}.reg .tp{column-gap:.15rem}.reg .rb .fx{grid-template-columns:2.2rem minmax(0,1fr) 2.2rem}}
 @media (max-width:520px){.reg .rb>span{font-size:.85rem}.reg .rb .fx .btn{min-width:0;width:100%}.reg .rb .fx{grid-template-columns:2.6rem minmax(0,1fr) 2.6rem;gap:.3rem}.reg .rb .fx .btn{padding:0;font-size:1.2rem}.reg .rb .fx input{min-width:0;font-size:1.5rem}}
 #iReg{min-height:auto;font-size:1.8rem}
@@ -321,7 +327,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
     <button class="ibtn andon" id="btnAndon">呼び出し</button>
     <button class="ibtn" id="btnFull">全画面</button>
     <button class="ibtn" id="btnSet">設定</button>
-    <span class="ver">ver 2026-11-28d</span>
+    <span class="ver">ver 2026-11-28e</span>
   </header>
   <main id="main">
     <section class="pane" id="paneDan1">
@@ -363,7 +369,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
 <script>
 'use strict';
 /* ====== 基本 ====== */
-const VER='2026-11-28d';
+const VER='2026-11-28e';
 const XMLH='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?'+'>';   /* Googleの画面（HtmlService）が「<と?を続けた並び」を特別に扱うため、文字をつなげて書く */
 /* Googleのウェブアプリから開いたとき（Code.gs の画面）は google.script.run でデータ置き場とやりとりする（URLの入力は不要） */
 const onGas=typeof google==='object'&&!!(google.script&&google.script.run);
@@ -797,18 +803,19 @@ function renderPickInto(el,onPick){   /* 品番マスタから 客先→品番 �
 }
 const isEx=j=>!!j&&j.maker==='突発'&&stg(j)!==9;
 /* 掛けを登録：検査用段取りへ1行送る */
-function kakeRegister({part,n,start,end,ex,mid}){
+function kakeRegister({part,n,start,end,ex,mid,pc}){
   const now=Date.now(),id='H-'+S.name+'-'+now+'-'+Math.random().toString(36).slice(2,5);
-  upsert({id,tab:S.name,hin:String(part).normalize('NFKC').trim(),sei:'',maker:ex?'突発':'',qty:n,n,nq:n,ins:0,t0:start,t1:now,eta:now+S.etaMin*60000,stage:2,st:'wait',tp:now,kb:mid?[[start,end],'mid']:[[start,end]]});
-  toast(String(part).trim()+' '+n+'箱を'+SN(2)+'へ送りました'+(ex?'（突発）':mid?'（途中）':''));
+  upsert({id,tab:S.name,hin:String(part).normalize('NFKC').trim(),sei:'',maker:ex?'突発':'',qty:n,n,nq:n,ins:0,t0:start,t1:now,eta:now+S.etaMin*60000,stage:2,st:'wait',tp:now,kb:pc?[[start,end],mid?'mid':'fin',{pc}]:mid?[[start,end],'mid']:[[start,end]]});   /* 個で入れたときは kb[2]={pc:個数}（Code.gs の変更なし） */
+  toast(String(part).trim()+' '+(pc?fn(pc)+'個（'+n+'箱）':n+'箱')+'を'+SN(2)+'へ送りました'+(ex?'（突発）':mid?'（途中）':''));
 }
+const pcOf=j=>Array.isArray(j.kb)&&j.kb[2]&&+j.kb[2].pc>0?+j.kb[2].pc:null;   /* 掛けで「個」で入れた個数 */
 const isMid=j=>Array.isArray(j.kb)&&j.kb[1]==='mid';   /* 掛けの途中の登録（進捗管理の済に数えない。「全て完了」で済） */
 const kakeRange=j=>{const k=j.kb&&j.kb[0];return k&&k.length===2&&k[0]&&k[1]?[k[0],k[1]]:[j.t0,j.t1]};   /* 掛けの開始・終了（入力欄から送ったものは 入力開始〜送信） */
 /* 優先順番：リミット表の品番の一覧（のこり数量は出さない）。まだ済でない札だけ（済は出さない） */
 function openKakePri(){
-  openModal(`<h3>優先順番<span class="hint" style="display:block;font-weight:600">リミットの早い順。品番をタップして登録</span></h3>
-    <div class="sbar2"><input id="pqIn" type="search" placeholder="品番・背番で検索" autocomplete="off" autocapitalize="characters"><button class="btn sm" id="pqClr">×</button></div>
-    <div id="pqList"></div><div class="foot"><button class="btn ghost" data-close>とじる</button></div>`,()=>{
+  openModal(`<div style="position:sticky;top:-1.3rem;margin:-1.3rem -1.3rem 0;padding:1.3rem 1.3rem .3rem;background:#fff;z-index:2"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem"><h3>優先順番<span class="hint" style="display:block;font-weight:600">リミットの早い順。品番をタップして登録</span></h3><button class="btn ghost" data-close>とじる</button></div>
+    <div class="sbar2"><input id="pqIn" type="search" placeholder="品番・背番で検索" autocomplete="off" autocapitalize="characters"><button class="btn sm" id="pqClr">×</button></div></div>
+    <div id="pqList"></div>`,()=>{
     $('#pqIn').oninput=drawKakePri;$('#pqClr').onclick=()=>{$('#pqIn').value='';drawKakePri();$('#pqIn').focus()};
     $('#pqList').onclick=e=>{const r=e.target.closest('[data-kk]');if(r){openKake(r.dataset.kk);kd.pri=true}};
     drawKakePri();
@@ -828,7 +835,7 @@ function openKakePart(part){
   const p=nh(part),x=limit?limitState().filter(y=>!y.isDone&&nh(y.it.part)===p).sort((a,b)=>a.nop-b.nop||a.ti-b.ti||a.ai-b.ai||a.i-b.i)[0]:null;   /* 生産ありの札を先に。生産なしの札だけでも「全て完了」を出す */
   openKake(x?x.key:null,part);
 }
-function openKake(key,part,ex){const nd=new Date();kd={key:key||null,part:part||'',ex:!!ex,bx:'',t:{sH:nd.getHours(),sM:nd.getMinutes(),eH:nd.getHours(),eM:nd.getMinutes()}};openModal('<div id="kakeBox"></div>',drawKake)}
+function openKake(key,part,ex){const nd=new Date();kd={key:key||null,part:part||'',ex:!!ex,bx:'',u:load('kUnit','箱')==='個'?'個':'箱',t:{sH:nd.getHours(),sM:nd.getMinutes(),eH:nd.getHours(),eM:nd.getMinutes()}};openModal('<div id="kakeBox"></div>',drawKake)}
 function drawKake(){
   const box=$('#kakeBox');if(!box||!kd)return;
   const x=kd.key&&limit?limitState().find(y=>y.key===kd.key):null;if(kd.key&&!x){closeModal();return}
@@ -842,7 +849,7 @@ function drawKake(){
     <div class="reg" style="margin-top:.6rem">
       <div class="tp"><span>掛け開始</span><div class="wh" data-k="sH"></div><b>:</b><div class="wh" data-k="sM"></div><button class="btn ghost" data-now="s">今</button></div>
       <div class="tp"><span>掛け終了</span><div class="wh" data-k="eH"></div><b>:</b><div class="wh" data-k="eM"></div><button class="btn ghost" data-now="e">今</button></div>
-      <div class="rb"><span><i style="font-style:normal;display:inline-block">作業した箱数</i><i style="font-style:normal;display:inline-block">（かんばん枚数）</i></span><div class="fx"><button class="btn ghost" data-bx="-1">−1</button><input id="kBx" type="number" min="1" step="1" inputmode="numeric" value="${esc(kd.bx)}"><button class="btn ghost" data-bx="1">+1</button></div></div>
+      <div class="rb"><span>作業した数</span><div class="un">${['箱','個'].map(u=>`<button class="btn${kd.u===u?' on':''}" data-u="${u}">${u==='箱'?'箱<small>（かんばん枚数）</small>':'個'}</button>`).join('')}</div><div class="fx"><button class="btn ghost" data-bx="-1">−1</button><input id="kBx" type="number" min="1" step="1" inputmode="numeric" value="${esc(kd.bx)}"><button class="btn ghost" data-bx="1">+1</button></div><div class="pv" id="kPv"></div></div>
       ${fx?`<div class="rk"><button class="btn insp" id="kReg">${btn}<small>途中のぶん</small></button><button class="btn ok" id="kFin">全て完了<small>札を済にする</small></button></div>`:`<button class="btn ${kd.ex?'red':'insp'}" id="kReg">${btn}</button>`}
     </div>
     <div class="foot"><button class="btn ghost" data-close>${kd.ex?'やめる':'もどる'}</button></div>`;
@@ -860,13 +867,21 @@ function drawKake(){
   });
   box.querySelectorAll('[data-now]').forEach(b=>b.onclick=()=>{const d=new Date(),p=b.dataset.now;kd.t[p+'H']=d.getHours();kd.t[p+'M']=d.getMinutes();drawKake()});
   box.querySelectorAll('[data-bx]').forEach(b=>b.onclick=()=>{kd.bx=Math.max(1,(+$('#kBx').value||0)+(+b.dataset.bx));$('#kBx').value=kd.bx});
-  $('#kBx').oninput=e=>kd.bx=e.target.value;
+  const ptNow=()=>kd.ex?($('#kHin')?$('#kHin').value.normalize('NFKC').trim():''):part;
+  const pv=()=>{const el=$('#kPv');if(!el)return;if(kd.u!=='個'){el.textContent='';return}
+    const sd=stdOf(ptNow()),qi=sd&&sd.qi,v=+$('#kBx').value;
+    el.innerHTML=!(qi>0)?'<span style="color:var(--bad)"><i>塗完品の収容数が</i><i>Excelにありません。</i><i>箱で入れてください</i></span>':Number.isInteger(v)&&v>0?`<i>→ 完成品 <b>${Math.ceil(v/qi)}箱</b></i><i>（${fn(qi)}個入り・</i><i>端数は1箱）</i>`:`<i>完成品 ${fn(qi)}個入り</i>`};
+  box.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{kd.u=b.dataset.u;save('kUnit',kd.u);box.querySelectorAll('[data-u]').forEach(x=>x.classList.toggle('on',x.dataset.u===kd.u));pv()});
+  box.querySelectorAll('[data-bx]').forEach(b=>b.addEventListener('click',pv));
+  if(kd.ex)$('#kHin').addEventListener('input',pv);
+  pv();
+  $('#kBx').oninput=e=>{kd.bx=e.target.value;pv()};
   const reg=fin=>{
     if(fin&&$('#kBx').value===''){   /* 箱数なしの「全て完了」＝今日最後の途中の登録を完了にする */
       const td=bizYmd(Date.now()),last=Object.values(jobs).filter(j=>isMid(j)&&j.st!=='cancel'&&!isEx(j)&&nh(j.hin)===nh(part)&&j.t1&&bizYmd(j.t1)===td).sort((a,b)=>b.t1-a.t1)[0];
-      if(!last){alert('作業した箱数を入れてください（今日の途中の登録がありません）');return}
+      if(!last){alert('作業した数を入れてください（今日の途中の登録がありません）');return}
       if(!confirm(part+' を全て完了（済）にしますか？\n箱数は増やしません（今日の途中の登録 '+fn(last.n)+'箱を完了にします）'))return;
-      last.kb=[last.kb[0]];upsert(last);beep(1500,.08,1);toast(part+' を済にしました');
+      const k2=last.kb.slice();if(k2.length>2)k2[1]='fin';else k2.length=1;last.kb=k2;upsert(last);beep(1500,.08,1);toast(part+' を済にしました');
       const back=kd.pri;closeModal();if(back)setTimeout(openKakePri,60);return;
     }
     const bx=+$('#kBx').value,d0=new Date(),pt=kd.ex?$('#kHin').value.normalize('NFKC').trim():part;
@@ -875,9 +890,10 @@ function drawKake(){
     if(!pt){alert('品番・背番を入れてください');return}
     if(isNaN(st)||isNaN(en)){alert('時間が読み取れませんでした。もう一度「今」を押すか、ホイールで時間を合わせてください');return}
     if(en<st){alert('掛け終了の時間が、掛け開始より前になっています');return}
-    if($('#kBx').value===''||!Number.isInteger(bx)||bx<1){alert('作業した箱数を1以上の整数で入れてください');return}
+    if($('#kBx').value===''||!Number.isInteger(bx)||bx<1){alert('作業した数（'+kd.u+'）を1以上の整数で入れてください');return}
+    let n=bx,pc=null;if(kd.u==='個'){const sd=stdOf(pt),qi=sd&&sd.qi;if(!(qi>0)){alert('この品番は、塗完品の収容数がExcelにありません。\n「箱」に切りかえて、箱数で入れてください');return}pc=bx;n=Math.ceil(bx/qi)}   /* 個 → 完成品の箱数（切り上げ） */
     if(en===st&&!confirm('掛けた時間が0分です（開始と終了が同じ）。このまま登録しますか？\n0分のものは、能率の計算に入りません。'))return;
-    const ex=kd.ex;kakeRegister({part:pt,n:bx,start:st,end:en,ex,mid:!!fx&&!fin});beep(1500,.08,1);
+    const ex=kd.ex;kakeRegister({part:pt,n,pc,start:st,end:en,ex,mid:!!fx&&!fin});beep(1500,.08,1);
     const back=kd.pri;closeModal();if(back)setTimeout(openKakePri,60);   /* 優先順番から開いたときは一覧にもどる */
   };
   $('#kReg').onclick=()=>reg(false);if(fx)$('#kFin').onclick=()=>reg(true);
@@ -888,7 +904,7 @@ function renderDan2(){
   if(!showDan2()||view!=='main')return;
   const ALL=Object.values(jobs).filter(j=>stg(j)===2&&j.st==='wait').sort((a,b)=>a.t1-b.t1),q2=qv('q2'),L=ALL.filter(j=>hitQ(j,q2));
   $('#dan2Body').innerHTML=`<h2>届いた順（${q2?L.length+'件／全'+ALL.length:L.length}件）<span class="hint">準備OKで${esc(SN(3))}へ。箱数を押すと変更できます</span></h2>`+(L.length?`<div class="jlist"><div class="jr d2 hd"><span>No</span><span>品番・背番</span><span style="text-align:right">箱数</span><span class="tm">送信</span><span>到着</span><span></span></div>`+L.map(j=>`<div class="jr d2" data-id="${esc(j.id)}" title="${esc(j.tab)}">
-    <span class="no">${ALL.indexOf(j)+1}</span><span class="h">${isBack(j)?'<span class="tg bk">戻り</span>':''}${isEx(j)?'<span class="tg ex">突発</span>':''}${esc(j.hin)}</span><button class="bxb" data-ed="dan2">${fn(j.n)}箱${r2(j.n)!==r2(j.qty)&&j.qty!=null?` <small>/${fn(j.qty)}</small>`:''}</button><span class="tm">${hm(j.t1)}</span><span class="t">${hm(j.eta)}</span>
+    <span class="no">${ALL.indexOf(j)+1}</span><span class="h">${isBack(j)?'<span class="tg bk">戻り</span>':''}${isEx(j)?'<span class="tg ex">突発</span>':''}${esc(j.hin)}</span><button class="bxb" data-ed="dan2">${fn(j.n)}箱${r2(j.n)!==r2(j.qty)&&j.qty!=null?` <small>/${fn(j.qty)}</small>`:''}${pcOf(j)?` <small>(${fn(pcOf(j))}個)</small>`:''}</button><span class="tm">${hm(j.t1)}</span><span class="t">${hm(j.eta)}</span>
     <span class="bt"><button class="btn ok" data-adv="1">準備OK</button></span></div>`).join('')+'</div>':(q2&&ALL.length?'<div class="empty">「'+esc(q2)+'」に当てはまる品番はありません</div>':'<div class="empty">いま届いているものはありません</div>'));
 }
 function advance(id){
@@ -1642,11 +1658,11 @@ function buildXlsx(sheets){
   ]);
 }
 /* 実績シート：1行＝1つの品番の流れ。各工程の欄に「ボタンを押したタブレット」を出す。通っていない工程は空欄（検査のみなら検査の欄だけ） */
-/* 正味時間＝基準時間（秒/個）×収容数×箱数（掛け＝基準×素材の収容数、検査＝検査×塗完品の収容数）。実績時間＝開始〜終了の合計。差異＝実績−正味（プラス＝遅れ）。能率＝正味÷実績 */
+/* 正味時間＝基準時間（秒/個）×収容数×箱数（掛け＝基準×素材の収容数。掛けを個で入れたものは 個数×基準、検査＝検査×塗完品の収容数）。実績時間＝開始〜終了の合計。差異＝実績−正味（プラス＝遅れ）。能率＝正味÷実績 */
 const r1x=v=>Math.round(v*10)/10;
 function jobCalc(j){
   const sd=stdOf(j.hin),R={n1:0,a1:null,w1:null,n3:0,a3:null,w3:null};   /* n＝箱数、a＝実績(分)、w＝正味(分)。1＝掛け、3＝検査 */
-  if(!j.only){const k=kakeRange(j);R.n1=boxesOf(j);if(k[0]&&k[1]&&k[1]>=k[0])R.a1=(k[1]-k[0])/60000;if(sd&&sd.k!=null&&sd.qk!=null)R.w1=R.n1*sd.k*sd.qk/60}
+  if(!j.only){const k=kakeRange(j);R.n1=boxesOf(j);if(k[0]&&k[1]&&k[1]>=k[0])R.a1=(k[1]-k[0])/60000;const pc=pcOf(j);if(pc&&sd&&sd.k!=null)R.w1=pc*sd.k/60;else if(sd&&sd.k!=null&&sd.qk!=null)R.w1=R.n1*sd.k*sd.qk/60}   /* 個で入れたものは 個数×基準秒 */
   const ses=j.ses||[];
   if(ses.length){R.n3=ses.reduce((t,c)=>t+(+c[2]||0),0);R.a3=ses.reduce((t,c)=>t+(c[1]-c[0]),0)/60000;if(sd&&sd.i!=null&&sd.qi!=null)R.w3=R.n3*sd.i*sd.qi/60}
   return R;
