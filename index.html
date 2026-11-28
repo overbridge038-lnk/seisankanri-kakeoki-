@@ -321,7 +321,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
     <button class="ibtn andon" id="btnAndon">呼び出し</button>
     <button class="ibtn" id="btnFull">全画面</button>
     <button class="ibtn" id="btnSet">設定</button>
-    <span class="ver">ver 2026-11-28a</span>
+    <span class="ver">ver 2026-11-28b</span>
   </header>
   <main id="main">
     <section class="pane" id="paneDan1">
@@ -363,7 +363,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
 <script>
 'use strict';
 /* ====== 基本 ====== */
-const VER='2026-11-28a';
+const VER='2026-11-28b';
 const XMLH='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?'+'>';   /* Googleの画面（HtmlService）が「<と?を続けた並び」を特別に扱うため、文字をつなげて書く */
 /* Googleのウェブアプリから開いたとき（Code.gs の画面）は google.script.run でデータ置き場とやりとりする（URLの入力は不要） */
 const onGas=typeof google==='object'&&!!(google.script&&google.script.run);
@@ -826,7 +826,7 @@ function drawKakePri(){
 let kd=null;   /* 登録画面の状態 {key,part,bx,t,ex} */
 /* 客先→品番ボタンから：登録画面（時間ホイール＋箱数）を開く。リミット表にあれば、まだ済でない札のリミットも出す */
 function openKakePart(part){
-  const p=nh(part),x=limit?limitState().filter(y=>!y.nop&&!y.isDone&&nh(y.it.part)===p).sort((a,b)=>a.ti-b.ti||a.ai-b.ai||a.i-b.i)[0]:null;
+  const p=nh(part),x=limit?limitState().filter(y=>!y.isDone&&nh(y.it.part)===p).sort((a,b)=>a.nop-b.nop||a.ti-b.ti||a.ai-b.ai||a.i-b.i)[0]:null;   /* 生産ありの札を先に。生産なしの札だけでも「全て完了」を出す */
   openKake(x?x.key:null,part);
 }
 function openKake(key,part,ex){const nd=new Date();kd={key:key||null,part:part||'',ex:!!ex,bx:'',t:{sH:nd.getHours(),sM:nd.getMinutes(),eH:nd.getHours(),eM:nd.getMinutes()}};openModal('<div id="kakeBox"></div>',drawKake)}
@@ -1289,9 +1289,10 @@ function limitState(){
   /* 済＝その品番を検査用段取りへ1回送ったら、リミットの早い札から1つずつ済にする（必要数に届かなくてもよい。2回仕掛けは札を2つに分けておく） */
   Object.keys(by).forEach(k=>{const js=q[k]||[];let ji=0;
     const fin=js.filter(j=>!isMid(j)),lf=fin.length?fin[fin.length-1].t1:0,mid=js.filter(j=>isMid(j)&&j.t1>lf).reduce((a,j)=>a+(+j.n||0),0);   /* 途中の登録は済に数えない。最後の完了より後の途中ぶんは、まだ済でない最初の札に「途中」 */
-    let mk=false;
-    by[k].forEach(x=>{x.need=0;x.done=0;x.rem=0;x.last=null;x.mid=0;if(!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand)return;   /* 生産なしの札は数えない（必要数が読めない札は数える） */
-      if(ji<fin.length){x.done=1;x.last=fin[ji++]}else if(!mk&&mid){x.mid=mid;mk=true}})});
+    let mk=false;const np=x=>!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand;   /* 生産なし（今月の必要数が0）の札 */
+    by[k].forEach(x=>{x.need=0;x.done=0;x.rem=0;x.last=null;x.mid=0});
+    [by[k].filter(x=>!np(x)),by[k].filter(np)].forEach(g=>g.forEach(x=>{   /* 生産ありの札から済にし、のこりは生産なしの札へ（「全て完了」を押したら、生産なしの札でも済） */
+      if(ji<fin.length){x.done=1;x.last=fin[ji++]}else if(!mk&&mid){x.mid=mid;mk=true}}))});
   L.forEach(x=>{x.nop=!(x.it.qty>0)&&x.it.qty!==''&&!x.it.hand;x.isDone=x.done>0;x.job=x.isDone?x.last:null;x.late=!x.isDone&&!x.nop&&nowM>limit.times[x.ti]});
   L.model=m;return L;
 }
