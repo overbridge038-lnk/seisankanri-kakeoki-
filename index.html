@@ -326,8 +326,9 @@ body.drag-on{user-select:none;-webkit-user-select:none}
     <button class="tab" data-view="jisseki">実績</button>
     <button class="ibtn andon" id="btnAndon">呼び出し</button>
     <button class="ibtn" id="btnFull">全画面</button>
+    <button class="ibtn" id="btnLang" title="言語 / Bahasa">Bahasa ID</button>
     <button class="ibtn" id="btnSet">設定</button>
-    <span class="ver">ver 2026-11-28g</span>
+    <span class="ver">ver 2026-12-02a</span>
   </header>
   <main id="main">
     <section class="pane" id="paneDan1">
@@ -369,7 +370,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
 <script>
 'use strict';
 /* ====== 基本 ====== */
-const VER='2026-11-28g';
+const VER='2026-12-02a';
 const XMLH='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?'+'>';   /* Googleの画面（HtmlService）が「<と?を続けた並び」を特別に扱うため、文字をつなげて書く */
 /* Googleのウェブアプリから開いたとき（Code.gs の画面）は google.script.run でデータ置き場とやりとりする（URLの入力は不要） */
 const onGas=typeof google==='object'&&!!(google.script&&google.script.run);
@@ -2153,6 +2154,139 @@ $('#btnRef').onclick=async()=>{
   if(view==='jisseki')renderJisseki();else renderAll()
   toast('最新の状態に更新しました（'+hm(Date.now())+'）');
 };
+/* ====== インドネシア語（現場の画面だけ） ======
+   画面に出た日本語を、辞書（ID_DICT）と型（ID_PAT）でインドネシア語に置きかえる。画面を作るプログラムは日本語のまま。
+   見出しの「ID / 日本語」ボタンで端末ごとに切りかえ（S.lang）。品番・客先名・タブレット名・連絡の本文は訳さない。設定・実績・Excel・記録の中身は日本語のまま。
+   訳は機械的に作ったので、現場の方に言い回しを確かめてもらう */
+const ID_DICT={
+'生産管理しくみ':'Sistem Kontrol Produksi','3画面（テスト）':'3 layar (tes)','全部の工程':'Semua proses','この端末のみ':'Hanya tablet ini','テストモード':'Mode tes','名前未設定':'Nama belum diatur',
+'通信OK':'Koneksi OK','オフライン':'Offline','更新':'Muat ulang','画面':'Layar','進捗管理（タイムリミット表）':'Progres (tabel batas waktu)','実績':'Hasil','呼び出し':'Panggil','全画面':'Layar penuh','設定':'Pengaturan',
+'元に戻す':'Batalkan','やり直す':'Ulangi','元に戻す（戻せる操作はありません）':'Batalkan (tidak ada yang bisa dibatalkan)','やり直す（やり直せる操作はありません）':'Ulangi (tidak ada yang bisa diulangi)',
+'画面をタッチして開始':'Sentuh layar untuk mulai','（呼び出しの音を鳴らすために必要です）':'(Perlu agar suara panggilan bisa berbunyi)',
+'完了ボタンを押し忘れていませんか？':'Apakah lupa menekan tombol selesai?','完了へ進む':'Lanjut ke selesai','あとで（5分）':'Nanti (5 menit)','今すぐ更新':'Perbarui sekarang','入力が終わると、自動で更新します':'Setelah input selesai, akan diperbarui otomatis',
+'出荷からの連絡':'Pesan dari pengiriman','読んだ':'Sudah dibaca','送信':'Kirim','まだ連絡はありません':'Belum ada pesan','連絡や返信を入れる（200文字まで）':'Tulis pesan atau balasan (maks. 200 huruf)',
+'出荷からの連絡の履歴':'Riwayat pesan dari pengiriman','7日ぶん。新しい順':'7 hari terakhir. Terbaru di atas','この7日間の連絡はありません':'Tidak ada pesan dalam 7 hari ini','消す':'Hapus','この連絡を消す':'Hapus pesan ini','連絡を消しました':'Pesan dihapus','出荷':'Pengiriman',
+'優先順番':'Urutan prioritas','突発':'Mendadak','① 客先を選ぶ':'① Pilih pelanggan','← 客先にもどる':'← Kembali ke pelanggan','入力済み':'Sudah diisi','品番・背番':'No. part / kode','箱数（かんばん枚数）':'Jumlah kotak (jumlah kanban)',
+'＋ 品番を追加':'＋ Tambah part','この行を消す':'Hapus baris ini','掛け':'Gantung','掛け作業場':'Area gantung','検査場':'Area inspeksi','すべて選ぶ／はずす':'Pilih semua / batal',
+'リミットの早い順。品番をタップして登録':'Urut dari batas waktu tercepat. Ketuk part untuk mencatat.','とじる':'Tutup','No':'No','リミット':'Batas','のこり時間':'Sisa waktu','全体':'Semua','済':'Selesai','すべて済です':'Semua sudah selesai','掛けるものは、ありません':'Tidak ada yang perlu digantung',
+'進捗管理（タイムリミット表）がまだ入っていません。':'Tabel batas waktu belum dimasukkan.',
+'掛け開始':'Mulai gantung','掛け終了':'Selesai gantung','今':'Sekarang','作業した数':'Jumlah dikerjakan','（かんばん枚数）':'(jumlah kanban)','個':' pcs','箱':' kotak','登録する':'Catat','途中のぶん':'Sebagian','全て完了':'Semua selesai','札を済にする':'Tandai kartu selesai','もどる':'Kembali','やめる':'Batal',
+'突発の入力':'Input mendadak','計画にない掛け。客先ボタンから選ぶか、品番・背番を入れてください':'Gantung di luar rencana. Pilih dari tombol pelanggan atau isi no. part.','送信（突発）':'Kirim (mendadak)',
+'塗完品の収容数が':'Isi per kotak barang jadi','Excelにありません。':'tidak ada di Excel.','箱で入れてください':'Isi dalam kotak','→ 完成品':'→ Barang jadi','端数は1箱）':'sisa dihitung 1 kotak)',
+'届いた順':'Urutan tiba','箱数':'Jumlah kotak','到着':'Tiba','準備OK':'Siap OK','戻り':'Dikembalikan','いま届いているものはありません':'Belum ada yang tiba',
+'箱数を変更':'Ubah jumlah kotak','残り箱数を変更':'Ubah sisa kotak','決定':'OK','＋ 検査のみ入力（突発）':'＋ Input inspeksi saja (mendadak)','品番をタップして検査。長押しで順番入れ替え':'Ketuk part untuk inspeksi. Tekan lama untuk ubah urutan.',
+'検索中は順番を入れ替えできません':'Saat mencari, urutan tidak bisa diubah','長押しで順番入れ替え':'Tekan lama untuk ubah urutan','残り箱数':'Sisa kotak','いま届く予定はありません':'Belum ada yang akan tiba','検査完了':'Inspeksi selesai','中断中':'Dijeda','検査のみ':'Inspeksi saja',
+'のこり':'Sisa','検査済み':'Sudah diinspeksi','検査開始':'Mulai inspeksi','検査終了':'Selesai inspeksi','処理した箱数':'Kotak yang dikerjakan','一時中断（あとで続ける）':'Jeda (lanjut nanti)','箱数のまちがい':'Jumlah kotak salah',
+'不良':'Cacat','前工程の数が違う':'Jumlah dari proses sebelumnya berbeda','ハンド入力':'Input manual','反映する':'Terapkan','正しい のこりを入れる':'Isi sisa yang benar','（検査完了）':'(inspeksi selesai)',
+'検査のみ入力（突発）':'Input inspeksi saja (mendadak)','数量（かんばん枚数）':'Jumlah (jumlah kanban)','検査の一覧に入れる':'Masukkan ke daftar inspeksi','記録しました':'Sudah dicatat',
+'呼び出す':'Panggil','「呼び出す」を押すと、すぐに全部の端末で音が鳴ります':'Jika menekan "Panggil", semua tablet langsung berbunyi.','テスト':'Tes','取り消す':'Batalkan','対応します':'Saya tangani','呼び出しを取り消しました':'Panggilan dibatalkan',
+'今日の進み具合':'Progres hari ini','遅れ':'Terlambat','リミット時刻を過ぎて、まだ送信していない品番':'Part yang lewat batas waktu dan belum dikirim','前日の配置に戻す':'Kembali ke susunan kemarin','今の配置を保存':'Simpan susunan sekarang',
+'Excelの並びに戻す':'Kembali ke urutan Excel','Excelに出力':'Ekspor ke Excel','エリア':'Area','長押し':'Tekan lama','ここで離すと外す（生産がないとき）':'Lepas di sini untuk menghapus (jika tidak ada produksi)',
+'して動かす＝並べ替え（別のエリア・別の時刻の列へも。入れた列の時刻がリミットになります）／ゴミ箱の上で離す＝外す／動かさずに離す＝分割／空いた所をタップ＝品番を手入力':' lalu geser = ubah urutan (juga ke area/jam lain; jam kolom tujuan menjadi batas waktu) / lepas di tempat sampah = hapus / lepas tanpa geser = bagi / ketuk tempat kosong = isi part manual',
+'マウスのとき：押したまま動かす＝並べ替え・外す／右クリック＝分割':'Dengan mouse: tekan sambil geser = ubah urutan / hapus; klik kanan = bagi',
+'分割をやめる（元の1つに戻す）':'Batalkan pembagian (kembali jadi 1)','分けた札をまとめて、元の1つに戻します（この札の場所に戻ります）。':'Kartu yang dibagi digabung lagi menjadi 1 (kembali ke tempat kartu ini).','内容を直す':'Ubah isi',
+'必要時間と必要数を分割数で割って繰り上げます':'Waktu dan jumlah dibagi lalu dibulatkan ke atas','（必要時間は0.1h単位、必要数は1単位）。':' (waktu per 0,1 jam, jumlah per 1).','分けた札は1つずつ、長押しで別の時刻へ動かせます。':' Tiap kartu bisa dipindah ke jam lain dengan tekan lama.',
+'「全て完了」を押すごとに、札が1つずつ済になります。':' Setiap menekan "Semua selesai", 1 kartu menjadi selesai.','済を取り消す':'Batalkan selesai','すべて終了をやめる':'Batalkan "selesai semua"','すべて終了':'Selesai semua','この札を済にする':'Tandai kartu ini selesai',
+'箱数は送りません。':'Jumlah kotak tidak dikirim. ','箱を送るときは、札をタップした':'Untuk mengirim kotak, ketuk kartu lalu gunakan ','登録画面の「全て完了」を使います。':'"Semua selesai" di layar catat.',
+'ハンディスキャナーでQRを読む（ここにカーソル）':'Pindai QR dengan scanner (kursor di sini)','品番・背番で検索':'Cari no. part / kode','×':'×',
+'作業した数を入れてください（今日の途中の登録がありません）':'Isi jumlah yang dikerjakan (belum ada catatan sebagian hari ini)','品番・背番を入れてください':'Isi no. part / kode',
+'時間が読み取れませんでした。もう一度「今」を押すか、ホイールで時間を合わせてください':'Waktu tidak terbaca. Tekan "Sekarang" lagi atau atur jam dengan roda.','掛け終了の時間が、掛け開始より前になっています':'Waktu selesai gantung lebih awal dari waktu mulai.',
+'この品番は、塗完品の収容数がExcelにありません。':'Isi per kotak barang jadi untuk part ini tidak ada di Excel.','「箱」に切りかえて、箱数で入れてください':'Ganti ke "kotak" lalu isi jumlah kotak.',
+'掛けた時間が0分です（開始と終了が同じ）。このまま登録しますか？':'Waktu gantung 0 menit (mulai dan selesai sama). Tetap dicatat?','0分のものは、能率の計算に入りません。':'Yang 0 menit tidak masuk perhitungan efisiensi.',
+'0以上の整数を入れてください':'Isi bilangan bulat 0 atau lebih','0より大きい数を入れてください（やめる場合は検査完了・取消で）':'Isi angka lebih dari 0 (untuk berhenti, gunakan inspeksi selesai / batal)',
+'正しい箱数（かんばん枚数）を1以上の整数で入れてください':'Isi jumlah kotak yang benar (bilangan bulat 1 atau lebih)','検査終了の時間が、検査開始より前になっています':'Waktu selesai inspeksi lebih awal dari waktu mulai.',
+'処理した箱数を0以上の整数で入れてください':'Isi jumlah kotak yang dikerjakan (bilangan bulat 0 atau lebih)','のこり箱数が同じです。数を直してから反映してください':'Sisa kotak sama. Ubah angkanya dulu lalu terapkan.',
+'数量（かんばん枚数）を1以上の整数で入れてください':'Isi jumlah (bilangan bulat 1 atau lebih)','消す連絡はありません':'Tidak ada pesan untuk dihapus','完了してよいですか？':'Boleh diselesaikan?','完了する':'Selesaikan',
+'待機中':'Menunggu','作業中':'Sedang dikerjakan','QRを読んでください':'Silakan pindai QR','QRなし入力':'Input tanpa QR','直前の読取を取り消す':'Batalkan pindaian terakhir','この品番を中止':'Hentikan part ini','読取':'Pindai','カウント':'Hitung','予定から外す':'Keluarkan dari rencana',
+'生産予定から外しますか？':'Keluarkan dari rencana produksi?','外す':'Keluarkan','別の品番です':'Part berbeda','生産予定にない品番です':'Part tidak ada di rencana produksi','品番マスタに無いQRです':'QR tidak ada di master part','背番号':'Kode kanban','該当なし':'Tidak ada','（マスタ無し）':'(tidak ada di master)',
+'品番を':'Part: ','縮小':'Perkecil','拡大':'Perbesar','前日の配置：今日はまだ配置を変えていません（いまの配置が前日の配置です）':'Susunan kemarin: hari ini susunan belum diubah (susunan sekarang = susunan kemarin)'
+};
+const ID_DOW={'日':'Min','月':'Sen','火':'Sel','水':'Rab','木':'Kam','金':'Jum','土':'Sab'};
+const idStage=s=>({'段取り①+掛け':'Persiapan ① + Gantung','掛け':'Gantung','検査用段取り':'Persiapan Inspeksi','検査':'Inspeksi','段取り①':'Persiapan ①'})[s]||s;
+const ID_PAT=[
+ [/^(\d)　(.+)$/,(m,a,b)=>a+'　'+idStage(b)],
+ [/^(.+)　今日の進み具合$/,(m,a)=>(a==='進捗管理（タイムリミット表）'?'':a+'　')+'Progres hari ini'],[/^遅れ (\d+) 件$/,(m,a)=>'Terlambat '+a],[/^(\d)分割$/,(m,a)=>'Bagi '+a],
+ [/^品番をタップ → (.+)の登録画面（掛けの開始・終了と箱数）が開きます（「全て完了」で「済」。「登録する」は途中＝黄色の「途中○箱」）。赤＝リミット時刻を過ぎて未完了$/,(m,a)=>'Ketuk part → layar catat '+idStage(a)+' terbuka (mulai/selesai gantung dan jumlah kotak). "Semua selesai" = selesai; "Catat" = sebagian (kuning "Sebagian ○ kotak"). Merah = lewat batas waktu dan belum selesai.'],
+ [/^前日の配置：(手で保存|自動で保存)　(.+)$/,(m,a,b)=>'Susunan kemarin: '+(a==='手で保存'?'disimpan manual':'disimpan otomatis')+'　'+b],
+ [/^新着 (\d+) 件$/,(m,a)=>'Baru '+a],
+ [/^履歴（(\d+)件）$/,(m,a)=>'Riwayat ('+a+')'],[/^履歴$/,()=>'Riwayat'],
+ [/^(\d+)品番$/,(m,a)=>a+' part'],[/^品番　箱数合計$/,()=>'part　total kotak'],
+ [/^② (.+)：名称を選ぶ$/,(m,a)=>'② '+a+': pilih nama barang'],
+ [/^送信（(.+)へ）$/,(m,a)=>'Kirim (ke '+idStage(a)+')'],
+ [/^さっき送ったもの（今日 (\d+)件）(▼ 見る|▲ とじる)$/,(m,a,b)=>'Baru dikirim (hari ini '+a+') '+(b[0]==='▼'?'▼ Lihat':'▲ Tutup')],
+ [/^届いた順（(\d+)件）$/,(m,a)=>'Urutan tiba ('+a+')'],[/^届いた順（(\d+)件／全(\d+)件）$/,(m,a,b)=>'Urutan tiba ('+a+' dari '+b+')'],
+ [/^これから届く（(\d+)件）$/,(m,a)=>'Akan tiba ('+a+')'],[/^これから届く（(\d+)件／全(\d+)件）$/,(m,a,b)=>'Akan tiba ('+a+' dari '+b+')'],
+ [/^準備OK済み（(\d+)件・物の到着・検査待ち）$/,(m,a)=>'Sudah siap OK ('+a+', menunggu barang / inspeksi)'],
+ [/^準備OKで(.+)へ。箱数を押すと変更できます$/,(m,a)=>'Tekan "Siap OK" untuk kirim ke '+idStage(a)+'. Tekan jumlah kotak untuk mengubah.'],
+ [/^(\d+)箱$/,(m,a)=>a+' kotak'],[/^\/(\d+)$/,(m,a)=>'/'+a],[/^\((\d+)個\)$/,(m,a)=>'('+a+' pcs)'],[/^途中(\d+)箱$/,(m,a)=>'Sebagian '+a+' kotak'],
+ [/^あと (\d+:\d+)$/,(m,a)=>'Sisa '+a],[/^遅れ (\d+:\d+)$/,(m,a)=>'Terlambat '+a],[/^翌(\d+:\d+)$/,(m,a)=>a+' (besok)'],
+ [/^(.+)　リミット (.+)$/,(m,a,b)=>(a==='全体'?'Semua':a)+'　Batas '+idTr(b)],
+ [/^ハンガー (.+)$/,(m,a)=>'Hanger '+a],[/^基準時間 (.+)秒\/個$/,(m,a)=>'Waktu standar '+a+' dtk/pcs'],
+ [/^完成品 (\d+)個入り$/,(m,a)=>'Barang jadi isi '+a+' pcs'],[/^（(\d+)個入り・$/,(m,a)=>' (isi '+a+' pcs, '],
+ [/^済 (.+)$/,(m,a)=>'Selesai '+a],[/^「(.+)」は、すべて済です$/,(m,a)=>'"'+a+'" sudah selesai semua'],[/^「(.+)」に当てはまる品番はありません$/,(m,a)=>'Tidak ada part yang cocok dengan "'+a+'"'],
+ [/^(.+) (\d+)個（(\d+)箱）を(.+)へ送りました(（途中）|（突発）)?$/,(m,a,b,c,d,e)=>a+' '+b+' pcs ('+c+' kotak) dikirim ke '+idStage(d)+(e==='（途中）'?' (sebagian)':e?' (mendadak)':'')],
+ [/^(.+) (\d+)箱を(.+)へ送りました(（途中）|（突発）)?$/,(m,a,b,d,e)=>a+' '+b+' kotak dikirim ke '+idStage(d)+(e==='（途中）'?' (sebagian)':e?' (mendadak)':'')],
+ [/^(.+) を(.+)へ進めました$/,(m,a,b)=>a+' dipindah ke '+idStage(b)],[/^(.+) を済にしました$/,(m,a)=>a+' ditandai selesai'],[/^(.+) の済を取り消しました$/,(m,a)=>'Status selesai '+a+' dibatalkan'],
+ [/^元に戻す：(.+)$/,(m,a)=>'Batalkan: '+idTr(a)],
+ [/^到着予定 (\S+)　送信 (\d+)箱$/,(m,a,b)=>'Perkiraan tiba '+a+'　Dikirim '+b+' kotak'],
+ [/^送信時 (\d+)箱$/,(m,a)=>'Saat dikirim '+a+' kotak'],[/^送信時 (\d+)箱　／　検査済み (\d+)箱$/,(m,a,b)=>'Saat dikirim '+a+' kotak　/　Sudah diinspeksi '+b+' kotak'],
+ [/^検査完了：(.+)（のこり(\d+)）$/,(m,a,b)=>'Inspeksi selesai: '+a+' (sisa '+b+')'],
+ [/^(.+)へ戻す$/,(m,a)=>'Kembalikan ke '+idStage(a)],[/^(.+)へ戻しました（(.+)）$/,(m,a,b)=>'Dikembalikan ke '+idStage(a)+' ('+b+')'],
+ [/^(.+) (\d+)箱を登録しました$/,(m,a,b)=>a+' '+b+' kotak dicatat'],[/^(\d+)箱を登録しました$/,(m,a)=>a+' kotak dicatat'],
+ [/^呼び出し（(.+)・(.+)）$/,(m,a,b)=>'Panggilan ('+(a==='テスト'?'Tes':a)+'・'+b+')'],[/^(.+)　(\d+:\d+) から呼び出し中$/,(m,a,b)=>a+'　memanggil sejak '+b],
+ [/^(.+) が対応します$/,(m,a)=>a+' akan menangani'],[/^呼び出し中のタブレット（(.+)）でしか押せません$/,(m,a)=>'Hanya bisa ditekan di tablet yang memanggil ('+a+')'],
+ [/^押せるのは、呼び出し中の「(.+)」だけです。現場へ行って、そのタブレットで押してください$/,(m,a)=>'Hanya bisa ditekan di "'+a+'" yang memanggil. Pergi ke lokasi dan tekan di tablet itu.'],
+ [/^最後の作業から(\d+)分以上たちました$/,(m,a)=>'Sudah lebih dari '+a+' menit sejak pekerjaan terakhir'],
+ [/^(\d+\/\d+)（(.)）$/,(m,a,b)=>a+' ('+(ID_DOW[b]||b)+')'],
+ [/^外した品番（(\d+)）$/,(m,a)=>'Part yang dihapus ('+a+')'],[/^計 (\S+)h（(\d+)品番）$/,(m,a,b)=>'Total '+a+'h ('+b+' part)'],
+ [/^\/ (\d+) 件（(\d+)%）$/,(m,a,b)=>'/ '+a+' ('+b+'%)'],[/^(.+) (\d+)\/(\d+)(　遅れ(\d+))?$/,(m,a,b,c,d,e)=>(a==='全体'?'Semua':a)+' '+b+'/'+c+(d?'　Terlambat '+e:'')],
+ [/^遅れ (\d+)件$/,(m,a)=>'Terlambat '+a],[/^(.+)　(\d+:\d+)　(.+)$/,(m,a,b,c)=>(a==='全体'?'Semua':a)+'　'+b+'　'+c],
+ [/^消せるのは、書いた端末（(.+)）だけです$/,(m,a)=>'Hanya bisa dihapus di tablet penulis ('+a+')'],
+ [/^新しい版（ver (.+)）があります（いまは ver (.+)）$/,(m,a,b)=>'Ada versi baru (ver '+a+') (sekarang ver '+b+')'],[/^あと(\d+)秒で、自動で更新します（入力中は、更新しません）$/,(m,a)=>'Diperbarui otomatis dalam '+a+' detik (tidak saat input)'],
+ [/^オフライン：(.+)$/,(m,a)=>'Offline: '+a],[/^送信待ち (\d+)件$/,(m,a)=>'Menunggu kirim '+a],
+ [/^(.+) を全て完了（済）にしますか？$/,(m,a)=>'Tandai '+a+' semua selesai?'],[/^箱数は増やしません（今日の途中の登録 (\d+)箱を完了にします）$/,(m,a)=>'Jumlah kotak tidak ditambah (catatan sebagian hari ini '+a+' kotak dijadikan selesai)'],
+ [/^作業した数（(.)）を1以上の整数で入れてください$/,(m,a)=>'Isi jumlah dikerjakan ('+(a==='個'?'pcs':'kotak')+') dengan bilangan bulat 1 atau lebih'],
+ [/^品番「(.+)」が2回入っています$/,(m,a)=>'Part "'+a+'" diisi 2 kali'],[/^品番「(.+)」の箱数（かんばん枚数）を入力してください$/,(m,a)=>'Isi jumlah kotak part "'+a+'"'],
+ [/^(\d+)箱より多いです。数が違うときは「ハンド入力」で直してください$/,(m,a)=>'Lebih dari '+a+' kotak. Jika jumlahnya beda, perbaiki dengan "Input manual".'],
+ [/^(.+) (\d+)箱を検査の一覧に入れました（検査のみ）$/,(m,a,b)=>a+' '+b+' kotak dimasukkan ke daftar inspeksi (inspeksi saja)'],
+ [/^準備OK：(.+)$/,(m,a)=>'Siap OK: '+a],[/^(.+)：一時中断（のこり(\d+)箱）$/,(m,a,b)=>a+': dijeda (sisa '+b+' kotak)'],
+ [/^(\d+)箱：足りない理由を下から選んでください$/,(m,a)=>a+' kotak: pilih alasan kekurangan di bawah'],[/^ハンド入力：正しい のこり箱数$/,()=>'Input manual: sisa kotak yang benar'],
+ [/^(.+)へ戻す：正しい箱数（かんばん枚数）$/,(m,a)=>'Kembalikan ke '+idStage(a)+': jumlah kotak yang benar']
+];
+const hasJa=s=>/[぀-ヿ一-鿿]/.test(s);
+function idTr(s){   /* 1つの文をインドネシア語に（訳せないときはそのまま） */
+  if(!s||!hasJa(s))return s;
+  const lead=s.match(/^\s*/)[0],tail=s.match(/\s*$/)[0],t=s.trim();
+  if(ID_DICT[t]!=null)return lead+ID_DICT[t]+tail;
+  if(idStage(t)!==t)return lead+idStage(t)+tail;
+  for(const [re,f] of ID_PAT){const m=t.match(re);if(m)return lead+f(...m)+tail}
+  return s;
+}
+const idTrMsg=m=>String(m==null?'':m).split('\n').map(idTr).join('\n');   /* 知らせ（複数行）は1行ずつ */
+const idOn=()=>S.lang==='id';
+const ID_ORIG=new WeakMap(),ID_ATTR=['placeholder','title','aria-label'];
+const idSkip=el=>!el||!!el.closest('script,style,textarea,.tx,.who,[data-nt]');   /* 連絡の本文・書いた人は訳さない */
+function idNode(n){
+  if(n.nodeType===3){const v=n.nodeValue;if(!hasJa(v)||idSkip(n.parentElement))return;const t=idTr(v);if(t!==v){ID_ORIG.set(n,v);n.nodeValue=t}return}
+  if(n.nodeType!==1||idSkip(n))return;
+  ID_ATTR.forEach(a=>{const v=n.getAttribute(a);if(v&&hasJa(v)){const t=idTr(v);if(t!==v){n.setAttribute('data-ja-'+a,v);n.setAttribute(a,t)}}});
+  const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);let x;while(x=w.nextNode()){if(x.nodeType===3)idNode(x);else if(!idSkip(x))ID_ATTR.forEach(a=>{const v=x.getAttribute(a);if(v&&hasJa(v)){const t=idTr(v);if(t!==v){x.setAttribute('data-ja-'+a,v);x.setAttribute(a,t)}}})}
+}
+const idObs=new MutationObserver(rs=>{if(!idOn())return;rs.forEach(r=>{if(r.type==='characterData')idNode(r.target);else if(r.type==='attributes')idNode(r.target);else r.addedNodes.forEach(idNode)})});
+function idRestore(){   /* 日本語にもどす */
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let x;while(x=w.nextNode()){const o=ID_ORIG.get(x);if(o!=null){x.nodeValue=o;ID_ORIG.delete(x)}}
+  document.querySelectorAll('[data-ja-placeholder],[data-ja-title],[data-ja-aria-label]').forEach(e=>ID_ATTR.forEach(a=>{const v=e.getAttribute('data-ja-'+a);if(v!=null){e.setAttribute(a,v);e.removeAttribute('data-ja-'+a)}}));
+}
+const _alert=window.alert.bind(window),_confirm=window.confirm.bind(window);
+window.alert=m=>_alert(idOn()?idTrMsg(m):m);window.confirm=m=>_confirm(idOn()?idTrMsg(m):m);
+function idApply(){
+  document.documentElement.lang=idOn()?'id':'ja';$('#btnLang').textContent=idOn()?'日本語':'Bahasa ID';
+  if(idOn()){idNode(document.body);idObs.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ID_ATTR})}
+  else{idObs.disconnect();idRestore()}
+}
+$('#btnLang').onclick=()=>{S.lang=idOn()?'ja':'id';save('settings',S);idApply();renderAll()};
+idApply();
+
 $('#btnFull').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
 
 /* ====== 起動 ====== */
