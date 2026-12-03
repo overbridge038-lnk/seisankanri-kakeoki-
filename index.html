@@ -187,6 +187,9 @@ main.four .now .hin{font-size:1.5rem}main.four .now .count b{font-size:3.2rem}
 .rbtn{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-top:.7rem}.rbtn .btn{min-height:4.2rem;font-size:1.3rem;line-height:1.2}.rbtn small{display:block;font-size:.9rem;font-weight:700;opacity:.9}
 .short{text-wrap:balance;margin-top:.7rem;padding:.5rem .8rem;border-radius:.7rem;background:var(--bad-bg);color:var(--bad);font-weight:800;font-size:1.05rem}.short b{font-size:1.4rem}
 .hand{margin-top:.7rem;border:2px solid #dc2626;border-radius:.8rem;padding:.7rem;background:#fef2f2}
+.dfh{display:flex;flex-wrap:wrap;gap:.2rem .8rem;align-items:baseline}.dfh span{color:var(--mut);font-weight:700}.dfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(12.5rem,1fr));gap:.5rem;margin-top:.5rem}.dfi{background:#fff;border:1px solid #fca5a5;border-radius:.6rem;padding:.35rem .45rem}.dfi.on{border:2px solid #dc2626;background:#fff7f7}.dfn{font-weight:900;font-size:1.25rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dfn small{display:block;font-size:.85rem;color:var(--mut);font-weight:700}.dfi .fx{grid-template-columns:3rem minmax(0,1fr) 3rem;gap:.3rem;margin-top:.25rem}.dfi .fx .btn{min-height:2.8rem;font-size:1.4rem;padding:0}.dfi .fx input{font-size:1.5rem;min-width:0;padding:.2rem}.dfi input::-webkit-inner-spin-button,.dfi input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.dfi input{-moz-appearance:textfield}.dfh span{text-wrap:balance}
+@media (max-width:560px){.dfg{grid-template-columns:1fr 1fr;gap:.35rem}.dfi .fx{grid-template-columns:2.2rem minmax(0,1fr) 2.2rem;gap:.2rem}.dfi .fx .btn{min-height:2.5rem}.dfn{font-size:1.05rem}.dfi .fx input{font-size:1.2rem}}
+.dft{margin-top:.5rem;font-size:1.15rem;font-weight:800}.dft b{font-size:1.6rem;color:var(--bad)}.dfe{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:.4rem;align-items:center;margin-top:.4rem}.dfe input{min-width:0;font-size:1.15rem}
 .reg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.6rem;align-items:stretch}
 .reg .tp,.reg .rb{border:2px solid var(--line);border-radius:.9rem;padding:.4rem .5rem;display:flex;align-items:center;justify-content:center;gap:.35rem;flex-wrap:wrap}
 .reg .tp>span,.reg .rb>span{width:100%;text-align:center;font-weight:800;color:#334155}
@@ -328,7 +331,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
     <button class="ibtn" id="btnFull">全画面</button>
     <button class="ibtn" id="btnLang" title="言語 / Bahasa">Bahasa ID</button>
     <button class="ibtn" id="btnSet">設定</button>
-    <span class="ver">ver 2026-12-02a</span>
+    <span class="ver">ver 2026-12-03a</span>
   </header>
   <main id="main">
     <section class="pane" id="paneDan1">
@@ -370,7 +373,7 @@ body.drag-on{user-select:none;-webkit-user-select:none}
 <script>
 'use strict';
 /* ====== 基本 ====== */
-const VER='2026-12-02a';
+const VER='2026-12-03a';
 const XMLH='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?'+'>';   /* Googleの画面（HtmlService）が「<と?を続けた並び」を特別に扱うため、文字をつなげて書く */
 /* Googleのウェブアプリから開いたとき（Code.gs の画面）は google.script.run でデータ置き場とやりとりする（URLの入力は不要） */
 const onGas=typeof google==='object'&&!!(google.script&&google.script.run);
@@ -527,7 +530,7 @@ async function poll(){
     const j=await gas('GET',{action:'list'});const ob=outbox();let ch=false;const shr=[];
     for(const x of j.jobs){if(stg(x)===12){shr.push(x);continue}if(ob[x.id])continue;const c=jobs[x.id];if(!c||x.u>c.u){jobs[x.id]=x;jshadow[x.id]=JSON.stringify(x);ch=true}}
     if(ch){saveJobs();renderAll()}setNet(true);
-    shApply(shr).catch(()=>{});verCheck(shr);shipPwCheck(shr);
+    shApply(shr).catch(()=>{});verCheck(shr);shipPwCheck(shr);defsCheck(shr);
   }catch(e){setNet(false)}
 }
 async function fetchMaster(){
@@ -940,10 +943,40 @@ function openQty(id,mode){
    「検査終了（1箱）」を押すたびに残りが1ずつ減る → 0になったら「完了」。
    数が合わないときは理由（不良が出た／前工程の数量が違う／ハンド入力）を選んで自分で修正。修正は記録に残す（adj）。 */
 const FIXR=['不良','前工程の数が違う','ハンド入力'];
+/* 不良の内訳（項目ごとの個数）。項目は［日本語,ローマ字］。全端末で同じ：stage 12 の記録（id=SH-defs#0、kb={k:'defs',l:項目,v:変えた時刻}）。新しいほうが勝つ。
+   記録は adj の6番目に {項目:個数}、4番目（コメント）に「ブツ3個・キズ2個」 */
+const DEF0=[['ブツ','Butsu'],['糸ブツ','Ito Butsu'],['ハジキ','Hajiki'],['キズ','Kizu'],['塗装範囲','Tosou Han-i'],['エアポケ','Eapoke'],['通電不良','Tsuuden Furyou'],['落下','Rakka']];
+const defs=()=>{const d=load('defs',null);return d&&Array.isArray(d.l)&&d.l.length?d:{l:DEF0,v:0}};
+const defTxt=o=>Object.keys(o).filter(k=>o[k]>0).map(k=>k+o[k]+'個').join('・');
+let defsSent=0;
+function defsCheck(rows){   /* poll のたび：サーバーが新しければ取り込み、この端末が新しければ送る */
+  if(!live())return;let sv=null;rows.forEach(x=>{if(x.kb&&x.kb.k==='defs'&&Array.isArray(x.kb.l)&&(!sv||+x.kb.v>+sv.v))sv=x.kb});
+  const me=defs();if(sv&&+sv.v>+me.v){save('defs',{l:sv.l.map(d=>[String(d[0]),String(d[1]||'')]),v:+sv.v});return}
+  if(me.v>0&&(!sv||me.v>+sv.v)&&Date.now()-defsSent>30000){defsSent=Date.now();
+    gas('POST',null,{action:'upsert',jobs:[{id:'SH-defs#0',tab:S.name,hin:'共有データ（不良の項目）',sei:'',maker:'',qty:null,n:0,nq:0,ins:0,t0:null,t1:null,eta:null,stage:12,st:'wait',tp:me.v,u:Date.now(),kb:{k:'defs',l:me.l,v:me.v}}]}).catch(()=>{})}
+}
+function defsEdit(){   /* 設定：不良の項目を足す・直す・消す・並べかえる */
+  let L=defs().l.map(d=>d.slice());
+  const draw=()=>{$('#dfeL').innerHTML=L.map((d,i)=>`<div class="dfe"><input data-e="${i}" data-c="0" value="${esc(d[0])}" placeholder="日本語"><input data-e="${i}" data-c="1" value="${esc(d[1])}" placeholder="ローマ字"><button class="btn sm ghost" data-fu="${i}" ${i?'':'disabled'}>↑</button><button class="btn sm ghost" data-fx="${i}">✕</button></div>`).join('');
+    $('#dfeL').querySelectorAll('[data-e]').forEach(x=>x.oninput=()=>{L[+x.dataset.e][+x.dataset.c]=x.value});
+    $('#dfeL').querySelectorAll('[data-fu]').forEach(b=>b.onclick=()=>{const i=+b.dataset.fu;[L[i-1],L[i]]=[L[i],L[i-1]];draw()});
+    $('#dfeL').querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{L.splice(+b.dataset.fx,1);draw()})};
+  openModal(`<h3>不良の項目</h3><div class="dnote">検査の「不良」で出る項目です。全部のタブレットで同じになります（前の記録は、そのまま残ります）</div>
+    <div class="dfe" style="font-weight:800;color:var(--mut)"><span>日本語</span><span>ローマ字</span><span></span><span></span></div><div id="dfeL"></div>
+    <div style="display:flex;gap:.5rem;margin-top:.6rem"><button class="btn sm" id="dfeAdd">＋ 項目を足す</button><button class="btn sm ghost" id="dfe0">はじめの8つに戻す</button></div>
+    <div class="foot"><button class="btn ghost" data-close>やめる</button><button class="btn fin" id="dfeSave">保存する</button></div>`,()=>{
+    draw();
+    $('#dfeAdd').onclick=()=>{L.push(['','']);draw();const a=$('#dfeL').querySelectorAll('[data-c="0"]');a[a.length-1].focus()};
+    $('#dfe0').onclick=()=>{L=DEF0.map(d=>d.slice());draw()};
+    $('#dfeSave').onclick=()=>{const seen=new Set(),out=[];
+      for(const d of L){const a=String(d[0]).trim(),b=String(d[1]).trim();if(!a)continue;if(seen.has(a)){alert('「'+a+'」が2回入っています');return}seen.add(a);out.push([a,b])}
+      if(!out.length){alert('項目を1つ以上入れてください');return}
+      save('defs',{l:out,v:Date.now()});defsSent=0;closeModal();toast('不良の項目を保存しました（'+out.length+'個）');if(live())poll()}});
+}
 const BACKR='検査用段取りへ戻す';   /* 修正記録(adj)の理由。これがあり、いま検査用段取りにいる品番は「戻り」 */
 const isBack=j=>stg(j)===2&&(j.adj||[]).some(a=>a[2]===BACKR);
 let insp=null;   // {id, hand:false, val, hist:[]}
-function openInsp(id){const j0=jobs[id];if(j0&&j0.pz){j0.pz=null;upsert(j0)}const nd=new Date();insp={id,hand:false,back:false,short:false,bv:1,bm:'',val:null,hist:[],open:Date.now(),si:null,t:{sH:nd.getHours(),sM:nd.getMinutes(),eH:nd.getHours(),eM:nd.getMinutes()},bx:null};openModal('<div id="inspBox"></div>',drawInsp)}
+function openInsp(id){const j0=jobs[id];if(j0&&j0.pz){j0.pz=null;upsert(j0)}const nd=new Date();insp={id,hand:false,back:false,df:null,short:false,bv:1,bm:'',val:null,hist:[],open:Date.now(),si:null,t:{sH:nd.getHours(),sM:nd.getMinutes(),eH:nd.getHours(),eM:nd.getMinutes()},bx:null};openModal('<div id="inspBox"></div>',drawInsp)}
 function inspDo(fn){const j=jobs[insp.id],prev=JSON.parse(JSON.stringify(j));insp.hist.push(prev);fn(j);
   if(remN(j)<=0&&j.st==='wait'){j.st='done';j.td=Date.now();upsert(j);closeModal();
     setTimeout(()=>toast('検査完了：'+j.hin+'（のこり0）',()=>{prev.u=Date.now();jobs[prev.id]=prev;upsert(prev)}),50);return true}
@@ -962,7 +995,12 @@ function drawInsp(){
       <button class="btn insp" id="iReg" ${r>0?'':'disabled'}>登録する</button>
     </div>
     ${sh?`<div class="short">のこり <b>${fn(r)}</b>箱：足りない理由を下から選んでください</div>
-    <div class="rbtn">${FIXR.map(x=>`<button class="btn red" data-fr="${esc(x)}">${esc(x)}${x!=='ハンド入力'?`<small>のこり ${fn(r)}箱を記録</small>`:'<small>正しい のこりを入れる</small>'}</button>`).join('')}</div>`:''}
+    <div class="rbtn">${FIXR.map(x=>`<button class="btn red" data-fr="${esc(x)}">${esc(x)}${x==='不良'?'<small>項目と個数を入れる</small>':x!=='ハンド入力'?`<small>のこり ${fn(r)}箱を記録</small>`:'<small>正しい のこりを入れる</small>'}</button>`).join('')}</div>`:''}
+    ${insp.df?(()=>{const sd=stdOf(j.hin),qi=sd&&sd.qi?+sd.qi:0,sum=Object.values(insp.df).reduce((t,v)=>t+(+v||0),0);
+      return `<div class="hand"><div class="dfh"><b>不良の内訳（個）</b><span>のこり ${fn(r)}箱${qi?`（${fn(r*qi)}個まで）`:''}を不良にします</span></div>
+      <div class="dfg">${defs().l.map((d,i)=>`<div class="dfi${insp.df[d[0]]>0?' on':''}"><div class="dfn" data-nt>${esc(d[0])}<small>${esc(d[1])}</small></div><div class="fx"><button class="btn ghost" data-dd="-1" data-di="${i}">−</button><input type="number" min="0" step="1" inputmode="numeric" data-dv="${i}" value="${insp.df[d[0]]||''}" placeholder="0"><button class="btn ghost" data-dd="1" data-di="${i}">+</button></div></div>`).join('')}</div>
+      <div class="dft">合計 <b id="dfSum">${fn(sum)}</b> 個</div>
+      <div class="foot"><button class="btn ghost" id="dCan">やめる</button><button class="btn red" id="dOk">不良を記録する</button></div></div>`})():''}
     ${insp.hand?`<div class="hand"><b>ハンド入力：正しい のこり箱数</b>
       <div class="fx"><button class="btn ghost" data-fv="-1">−1</button><input id="iVal" type="number" min="0" step="1" inputmode="numeric" value="${insp.val}"><button class="btn ghost" data-fv="1">+1</button></div>
       <input id="iMemo" placeholder="コメント（例：数え直し、箱の入れ違い など）" value="${esc(insp.memo||'')}" style="width:100%;margin-top:.6rem;font-size:1.2rem">
@@ -973,7 +1011,7 @@ function drawInsp(){
       <div class="foot"><button class="btn ghost" id="bCan">やめる</button><button class="btn red" id="bOk">${esc(SN(2))}へ戻す</button></div></div>`:''}
     <div class="foot"><button class="btn ghost" id="iBack" style="margin-right:auto">${esc(SN(2))}へ戻す</button>${sh?'<button class="btn pause" id="iPause">一時中断（あとで続ける）</button>':''}<button class="btn ghost" data-close>とじる</button></div>`;
   /* 前工程（検査用段取り）へ戻す：箱数が違うときなど。正しい箱数を入れて戻すと、検査用段取りの一覧に「戻り」の印つきで出る */
-  $('#iBack').onclick=()=>{insp.back=!insp.back;insp.hand=false;insp.bv=r>0?r:(+j.n||1);insp.bm='箱数のまちがい';drawInsp()};
+  $('#iBack').onclick=()=>{insp.back=!insp.back;insp.hand=false;insp.df=null;insp.bv=r>0?r:(+j.n||1);insp.bm='箱数のまちがい';drawInsp()};
   if(insp.back){
     box.querySelectorAll('[data-bv]').forEach(b=>b.onclick=()=>{insp.bv=Math.max(1,(+$('#bVal').value||0)+(+b.dataset.bv));$('#bVal').value=insp.bv});
     $('#bVal').oninput=e=>insp.bv=+e.target.value;
@@ -1016,10 +1054,23 @@ function drawInsp(){
   };
   box.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{
     const x=b.dataset.fr;
-    if(x==='ハンド入力'){insp.hand=!insp.hand;insp.back=false;insp.val=r;insp.memo='';drawInsp();return}
+    if(x==='ハンド入力'){insp.hand=!insp.hand;insp.back=false;insp.df=null;insp.val=r;insp.memo='';drawInsp();return}
+    if(x==='不良'){insp.df=insp.df?null:{};insp.hand=false;insp.back=false;drawInsp();return}   /* 不良：項目ごとの個数を入れてから記録 */
     /* 不良・前工程の数が違う：のこり全部をその理由にして記録 → のこり0で検査完了（まちがえたら上の「元に戻す」） */
     if(inspDo(j=>{j.n=r2((+j.n||0)-r);j.adj=(j.adj||[]).concat([[Date.now(),-r,x,'',S.name]])}))return;beep(500,.12,1);toast(j.hin+'：'+x+'　−'+fn(r)+'箱（記録しました）');
   });
+  if(insp.df){const DL=defs().l;
+    const sumUp=()=>{const t=Object.values(insp.df).reduce((a,v)=>a+(+v||0),0);$('#dfSum').textContent=fn(t);box.querySelectorAll('[data-dv]').forEach(x=>x.closest('.dfi').classList.toggle('on',+x.value>0))};
+    box.querySelectorAll('[data-dv]').forEach(x=>x.oninput=()=>{const v=Math.max(0,Math.floor(+x.value||0));insp.df[DL[+x.dataset.dv][0]]=v;sumUp()});
+    box.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{const i=+b.dataset.di,k=DL[i][0],v=Math.max(0,(+insp.df[k]||0)+(+b.dataset.dd));insp.df[k]=v;box.querySelector(`[data-dv="${i}"]`).value=v||'';sumUp()});
+    $('#dCan').onclick=()=>{insp.df=null;drawInsp()};
+    $('#dOk').onclick=()=>{const o={};DL.forEach(d=>{const v=Math.floor(+insp.df[d[0]]||0);if(v>0)o[d[0]]=v});
+      const t=Object.values(o).reduce((a,v)=>a+v,0),sd=stdOf(j.hin),qi=sd&&sd.qi?+sd.qi:0;
+      if(!t){alert('不良の個数を、項目ごとに入れてください（1個以上）');return}
+      if(qi&&t>r*qi&&!confirm('不良が '+t+'個 で、のこり '+r+'箱（'+r*qi+'個）より多いです。このまま記録しますか？'))return;
+      const txt=defTxt(o);insp.df=null;
+      if(inspDo(j=>{j.n=r2((+j.n||0)-r);j.adj=(j.adj||[]).concat([[Date.now(),-r,'不良',txt,S.name,o]])}))return;beep(500,.12,1);toast(j.hin+'：不良　−'+fn(r)+'箱（'+txt+'）')};
+  }
   if(insp.hand){
     box.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{insp.val=Math.max(0,(+$('#iVal').value||0)+(+b.dataset.fv));$('#iVal').value=insp.val});
     $('#iVal').oninput=e=>insp.val=+e.target.value;
@@ -1962,6 +2013,7 @@ function openSettings(){
   ${PRESET.demo?'':`<div class="f"><label>デモ用ファイル</label><div><button class="btn sm" id="sDemo">デモ用ファイルをつくる</button><div class="dnote">プレゼンで触ってもらう用です。<br>品番マスタ・進捗管理表は入りますが、<br>Apps Script URL・合言葉・パスワードは入りません<br>（Googleにはつながらず、触った内容はその人の端末にだけ残る）</div></div></div>`}
   <div class="f"><label>削除のパスワード</label><div><button class="btn sm" id="sPw">パスワードを変える</button><div class="dnote">実績のデータを削除するとき・前の日までの残りを消すときに使います<br>（はじめは 0000。配布用ファイルにも入ります）</div></div></div>
   <div class="f"><label>前の日までの残り</label><div><button class="btn sm" id="sOld">前の日までの残りを消す</button><div class="dnote">検査用段取り・検査の一覧に残っている、前の日までの品番を消します。<br>全部のタブレットから消えます（記録は「取消」として残ります）</div></div></div>
+  <div class="f"><label>不良の項目</label><div><button class="btn sm" id="sDef">項目を変える</button><div class="dnote">検査の「不良」で出す項目（日本語・ローマ字）。足す・直す・消す。全部のタブレットで同じになります</div></div></div>
   <div class="f"><label>出荷からの連絡</label><div><button class="btn sm" id="sShClr">履歴をすべて消す</button> <button class="btn sm" id="sShPw">パスワードを変える</button><div class="dnote">今日のぶんもふくめて、全部のタブレットから消えます。<br>パスワードは、削除のパスワードとは別です<br>（全部のタブレットで同じ）</div></div></div>
   <div class="f"><label>テストデータ</label><button class="btn sm" id="sClr">テストの記録を全部消す</button></div>
   <div class="foot"><button class="btn ghost" data-close>とじる</button><button class="btn fin" id="sSave">保存</button></div>`,()=>{
@@ -1992,6 +2044,7 @@ function openSettings(){
         const now=Date.now();L.forEach(j=>{j.st='cancel';j.td=now;upsert(j)});toast('前の日までの残り '+L.length+'件を消しました')})};
     $('#sShClr').onclick=()=>{closeModal();setTimeout(shipClearAll,60)};
     $('#sShPw').onclick=()=>{closeModal();setTimeout(shipPwChange,60)};
+    $('#sDef').onclick=()=>{closeModal();setTimeout(defsEdit,60)};
     $('#sPw').onclick=()=>openModal(`<h3>削除のパスワードを変える</h3>
       <div class="hr" style="margin-top:.4rem"><label class="w">今のパスワード<input id="pwOld" type="password" inputmode="numeric" autocomplete="off"></label>
       <label class="w">新しいパスワード<input id="pwNew" type="password" inputmode="numeric" autocomplete="off"></label>
@@ -2177,7 +2230,7 @@ const ID_DICT={
 '箱数を変更':'Ubah jumlah kotak','残り箱数を変更':'Ubah sisa kotak','決定':'OK','＋ 検査のみ入力（突発）':'＋ Input inspeksi saja (mendadak)','品番をタップして検査。長押しで順番入れ替え':'Ketuk part untuk inspeksi. Tekan lama untuk ubah urutan.',
 '検索中は順番を入れ替えできません':'Saat mencari, urutan tidak bisa diubah','長押しで順番入れ替え':'Tekan lama untuk ubah urutan','残り箱数':'Sisa kotak','いま届く予定はありません':'Belum ada yang akan tiba','検査完了':'Inspeksi selesai','中断中':'Dijeda','検査のみ':'Inspeksi saja',
 'のこり':'Sisa','検査済み':'Sudah diinspeksi','検査開始':'Mulai inspeksi','検査終了':'Selesai inspeksi','処理した箱数':'Kotak yang dikerjakan','一時中断（あとで続ける）':'Jeda (lanjut nanti)','箱数のまちがい':'Jumlah kotak salah',
-'不良':'Cacat','前工程の数が違う':'Jumlah dari proses sebelumnya berbeda','ハンド入力':'Input manual','反映する':'Terapkan','正しい のこりを入れる':'Isi sisa yang benar','（検査完了）':'(inspeksi selesai)',
+'不良':'Cacat','箱：足りない理由を下から選んでください':' kotak: pilih alasan kekurangan di bawah','項目と個数を入れる':'Isi jenis dan jumlah (pcs)','不良の内訳（個）':'Rincian cacat (pcs)','不良を記録する':'Catat cacat','合計':'Total','前工程の数が違う':'Jumlah dari proses sebelumnya berbeda','ハンド入力':'Input manual','反映する':'Terapkan','正しい のこりを入れる':'Isi sisa yang benar','（検査完了）':'(inspeksi selesai)',
 '検査のみ入力（突発）':'Input inspeksi saja (mendadak)','数量（かんばん枚数）':'Jumlah (jumlah kanban)','検査の一覧に入れる':'Masukkan ke daftar inspeksi','記録しました':'Sudah dicatat',
 '呼び出す':'Panggil','「呼び出す」を押すと、すぐに全部の端末で音が鳴ります':'Jika menekan "Panggil", semua tablet langsung berbunyi.','テスト':'Tes','取り消す':'Batalkan','対応します':'Saya tangani','呼び出しを取り消しました':'Panggilan dibatalkan',
 '今日の進み具合':'Progres hari ini','遅れ':'Terlambat','リミット時刻を過ぎて、まだ送信していない品番':'Part yang lewat batas waktu dan belum dikirim','前日の配置に戻す':'Kembali ke susunan kemarin','今の配置を保存':'Simpan susunan sekarang',
@@ -2209,6 +2262,8 @@ const ID_PAT=[
  [/^品番をタップ → (.+)の登録画面（掛けの開始・終了と箱数）が開きます（「全て完了」で「済」。「登録する」は途中＝黄色の「途中○箱」）。赤＝リミット時刻を過ぎて未完了$/,(m,a)=>'Ketuk part → layar catat '+idStage(a)+' terbuka (mulai/selesai gantung dan jumlah kotak). "Semua selesai" = selesai; "Catat" = sebagian (kuning "Sebagian ○ kotak"). Merah = lewat batas waktu dan belum selesai.'],
  [/^前日の配置：(手で保存|自動で保存)　(.+)$/,(m,a,b)=>'Susunan kemarin: '+(a==='手で保存'?'disimpan manual':'disimpan otomatis')+'　'+b],
  [/^新着 (\d+) 件$/,(m,a)=>'Baru '+a],
+ [/^のこり (\d+)箱を記録$/,(m,a)=>'Catat sisa '+a+' kotak'],[/^のこり (\d+)箱（(\d+)個まで）を不良にします$/,(m,a,b)=>'Sisa '+a+' kotak (maks. '+b+' pcs) dijadikan cacat'],[/^のこり (\d+)箱を不良にします$/,(m,a)=>'Sisa '+a+' kotak dijadikan cacat'],
+ [/^(.+)：不良　−(\d+)箱（(.+)）$/,(m,a,b,c)=>a+': cacat −'+b+' kotak ('+c.replace(/個/g,' pcs')+')'],
  [/^履歴（(\d+)件）$/,(m,a)=>'Riwayat ('+a+')'],[/^履歴$/,()=>'Riwayat'],
  [/^(\d+)品番$/,(m,a)=>a+' part'],[/^品番　箱数合計$/,()=>'part　total kotak'],
  [/^② (.+)：名称を選ぶ$/,(m,a)=>'② '+a+': pilih nama barang'],
